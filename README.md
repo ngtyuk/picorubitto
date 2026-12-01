@@ -331,10 +331,12 @@ ruby tools/build/workflow.rb game examples/games/2d
 ruby tools/build/workflow.rb game examples/games/3d
 ```
 
-Serve the repository root over HTTP to run the browser demos and Studio:
+Serve the repository root over HTTP/1.1 to run the browser demos and Studio
+(pass `--protocol HTTP/1.1` on Windows to avoid connection resets from Python's
+default HTTP/1.0 server, and open `http://127.0.0.1:8080/...`):
 
 ```powershell
-python -m http.server 8080 --bind 127.0.0.1
+python -m http.server 8080 --protocol HTTP/1.1 --bind 127.0.0.1
 ```
 
 When running native CMake tests directly (such as

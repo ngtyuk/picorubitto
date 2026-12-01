@@ -304,10 +304,12 @@ ruby tools/build/workflow.rb game examples/games/2d
 ruby tools/build/workflow.rb game examples/games/3d
 ```
 
-ブラウザでの動作確認は、リポジトリのルートでHTTPサーバーを起動して行います。
+ブラウザでの動作確認は、リポジトリのルートでHTTP/1.1サーバーを起動して行います
+（WindowsのPython既定HTTP/1.0サーバーは並列読み込み時に接続が切れることがあるため
+`--protocol HTTP/1.1`を付け、`http://127.0.0.1:8080/...`で開きます）。
 
 ```powershell
-python -m http.server 8080 --bind 127.0.0.1
+python -m http.server 8080 --protocol HTTP/1.1 --bind 127.0.0.1
 ```
 
 なお、`tests/native/clock_profile_test.rb`などCMakeを呼び出すネイティブテストを単体実行する
