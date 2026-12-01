@@ -5,6 +5,8 @@
 # The compiler uses Emscripten's in-memory filesystem. The studio runs the
 # generated mrbc module in a Web Worker and supplies source files through
 # Module.FS, so it does not need Node's host filesystem.
+require_relative 'mruby_host_compat'
+
 MRuby::CrossBuild.new('mrbc-wasm-browser') do |conf|
   toolchain :clang
 

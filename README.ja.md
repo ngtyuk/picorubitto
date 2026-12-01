@@ -21,9 +21,10 @@ microSD用ゲーム出力ができるBrowser Studioを含みます。PicoRuby本
 
 ## イチからセットアップする
 
-以下はmacOS／Linuxのシェル向けの手順です。プロジェクトのコマンドはリポジトリの
-ルートで実行します。ツールや依存関係の取得にはインターネット接続が必要です。
-ブラウザで試すだけなら、ボード・配線・microSDカードは不要です。
+以下はmacOS／Linuxのシェル向けの手順です。Windows（PowerShell 7）で開発する場合は
+[Windowsでセットアップする](#windowsでセットアップするpowershell-7)を参照してください。
+プロジェクトのコマンドはリポジトリのルートで実行します。ツールや依存関係の取得には
+インターネット接続が必要です。ブラウザで試すだけなら、ボード・配線・microSDカードは不要です。
 
 ### 1. PC側のツールを入れる
 
@@ -204,13 +205,123 @@ ruby tools/build/workflow.rb game examples/games/2d
 SD用ZIPを出力する方法もあります。UF2は初回に書き込み、ゲームの入れ替えではROMと素材を
 更新します。
 
+## Windowsでセットアップする（PowerShell 7）
+
+ネイティブWindows（PowerShell 7 + RubyInstaller with DevKit）でRP2350ファームウェアと
+WASMランタイムの両方をビルドする手順です。
+
+### 1. Windowsの開発者モードを有効にする
+
+依存リポジトリ（`deps/picoruby`）はGitのシンボリックリンクを含みます。一般ユーザー権限で
+シンボリックリンクを作成できるよう、事前にWindowsの**開発者モード**を有効にしてください。
+
+- **設定画面**：**設定 → システム → 開発者向け → 開発者モード**を**オン**
+- **または管理者PowerShell**：
+
+```powershell
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
+```
+
+### 2. PC側のツールを入れる
+
+管理者として開いたPowerShellで、必要なツールを`winget`から導入します。
+Python 3は`uv`等で既に導入済みであれば`Python.Python.3.13`は不要です。
+ブラウザ版だけを試す場合は`Arm.GnuArmEmbeddedToolchain`も不要です。
+
+```powershell
+@(
+  "Microsoft.PowerShell",
+  "Git.Git",
+  "Kitware.CMake",
+  "Ninja-build.Ninja",
+  "RubyInstallerTeam.RubyWithDevKit.3.4",
+  "Arm.GnuArmEmbeddedToolchain"
+) | ForEach-Object {
+  winget install --exact --id $_ --accept-package-agreements --accept-source-agreements
+}
+```
+
+導入完了後、新しい**PowerShell 7 (`pwsh`)**を開き、`ridk enable`でMSYS2ツールチェーン
+（`cc` / `gcc` / `make`）を有効化して確認します。`cc`が見つからない場合は
+`ridk install 3`でMSYS2開発ツールチェーンを導入してください。
+
+```powershell
+ridk enable
+ruby --version
+ruby -S rake --version
+cc --version
+cmake --version
+ninja --version
+python --version
+```
+
+### 3. リポジトリと固定した依存関係を取得する
+
+```powershell
+git clone https://github.com/ngtyuk/picorubitto.git
+cd picorubitto
+ruby tools/build/workflow.rb setup
+ruby tools/build/workflow.rb doctor
+```
+
+Windows上では`workflow.rb setup`が自動で`core.symlinks=true`を有効にして依存ソースを
+展開します。PicoRuby・Pico SDK・FatFsが`locked`になっていることを確認してください。
+
+### 4. Emscriptenを入れる
+
+```powershell
+git clone https://github.com/emscripten-core/emsdk.git "$HOME\emsdk"
+& "$HOME\emsdk\emsdk.bat" install 6.0.8
+& "$HOME\emsdk\emsdk.bat" activate 6.0.8
+```
+
+ビルドを行う新しいPowerShell 7ターミナルでは、**必ず`emsdk_env.ps1`を先に読み込み、
+その後に`ridk enable`を実行**してください（`ridk enable`を先に実行すると`MSYSTEM`環境変数が
+設定され、`emsdk_env.ps1`が`PATH`をPOSIX形式に書き換えてPowerShellからコマンドを参照できなくなります）。
+
+```powershell
+& "$HOME\emsdk\emsdk_env.ps1"
+$env:EM_NODE_JS = $env:EMSDK_NODE
+ridk enable
+emcc --version
+```
+
+### 5. エンジン・Studio・サンプルROMをビルドする
+
+同じPowerShell 7ターミナルで実行します。`Arm.GnuArmEmbeddedToolchain`が`PATH`に入っていれば
+`ARM_TOOLCHAIN`は自動検出されます（別ディレクトリを使う場合は`$env:ARM_TOOLCHAIN`で指定可能）。
+また、CMakeジェネレータは`ninja`が見つかれば自動で`-G Ninja`が使われます。
+
+```powershell
+# 実機UF2とブラウザ用WASMランタイムをまとめてビルド
+ruby tools/build/workflow.rb engine
+
+# Browser Studio用コンパイラもビルドする場合（ブラウザのみならこれだけでも可）
+ruby tools/build/workflow.rb studio
+
+# サンプルROMを生成（PC用コンパイラ build/mruby-vm-speed/mrbc/default/bin/mrbc.exe を使用）
+ruby tools/build/workflow.rb game examples/games/2d
+ruby tools/build/workflow.rb game examples/games/3d
+```
+
+ブラウザでの動作確認は、リポジトリのルートでHTTPサーバーを起動して行います。
+
+```powershell
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+なお、`tests/native/clock_profile_test.rb`などCMakeを呼び出すネイティブテストを単体実行する
+場合は、`$env:CMAKE_GENERATOR = "Ninja"`を設定してから実行してください。
+
 ## 困ったとき
 
 | 症状 | 確認すること |
 | --- | --- |
 | Rubyの版エラー／Rakeがない | `ruby --version`と`ruby -S rake --version`を確認し、選択したRubyでRakeを導入します。 |
 | `doctor`が`not installed`／固定版と不一致 | `setup`を実行します。依存checkoutに変更があると停止するので、変更を保持したまま別途整理してください。 |
-| Emscriptenが見つからない | ビルドするターミナルで`emsdk_env.sh`を読み込み、`EMSDK`・`EMSDK_NODE`・`EM_NODE_JS`を確認します。 |
+| Emscriptenが見つからない | ビルドするターミナルで`emsdk_env.sh`（Windowsは`emsdk_env.ps1`）を読み込み、`EMSDK`・`EMSDK_NODE`・`EM_NODE_JS`を確認します。 |
+| Windowsで`emsdk_env.ps1`後に`ruby`等が見つからない | `ridk enable`を先に実行すると`MSYSTEM`により`PATH`がPOSIX形式へ変換されます。新しいPowerShell 7で`emsdk_env.ps1`→`ridk enable`の順に実行してください。 |
+| Windowsで`mrblib`や`mbedtls`のビルドが失敗する | Windowsの開発者モードがオフだとシンボリックリンクがテキストファイルとして展開されます。開発者モードをオンにし、`deps/picoruby`を再展開してください。 |
 | Arm toolchainが見つからない | `arm-none-eabi-gcc`・`arm-none-eabi-ld`・`arm-none-eabi-ar`があるディレクトリを`ARM_TOOLCHAIN`に指定します。 |
 | ブラウザのランタイム／Studioコンパイラが404 | 対応するランタイムをビルドし、リポジトリのルートからHTTPサーバーを起動します。 |
 | エミュレータのゲーム一覧が空 | まず同梱サンプルを開いてください。通常の一覧は手元の`local-games/`にあるゲームを表示します。 |

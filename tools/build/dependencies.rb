@@ -3,6 +3,7 @@
 require 'json'
 require 'open3'
 require 'fileutils'
+require 'rbconfig'
 
 module PicoRubyGaming
   # Only project-owned checkouts are updated. Caller-supplied PICORUBY_ROOT is
@@ -10,6 +11,7 @@ module PicoRubyGaming
   module Dependencies
     ROOT = File.expand_path('../..', __dir__)
     LOCK = JSON.parse(File.read(File.join(__dir__, 'dependencies.lock.json'))).freeze
+    WINDOWS = RbConfig::CONFIG['host_os'].match?(/mswin|mingw|cygwin/i)
 
     module_function
 
@@ -24,7 +26,8 @@ module PicoRubyGaming
     end
 
     def git(checkout, *args)
-      capture('git', '-C', checkout, *args)
+      prefix = WINDOWS ? ['-c', 'core.symlinks=true'] : []
+      capture('git', *prefix, '-C', checkout, *args)
     end
 
     def revision(checkout)

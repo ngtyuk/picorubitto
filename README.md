@@ -23,9 +23,11 @@ Studio supports English and Japanese; use the language button to switch.
 
 ## Set up from scratch
 
-The commands below use a macOS or Linux shell. Run project commands from the
-repository root. Internet access is needed to download tools and dependencies.
-Browser demos do not require a board, wiring, or a microSD card.
+The commands below use a macOS or Linux shell. On Windows (PowerShell 7), see
+[Set up on Windows (PowerShell 7)](#set-up-on-windows-powershell-7).
+Run project commands from the repository root. Internet access is needed to
+download tools and dependencies. Browser demos do not require a board, wiring,
+or a microSD card.
 
 ### 1. Install the host tools
 
@@ -227,13 +229,127 @@ copy the contents of `build/games/3d/` instead. Alternatively, Studio can export
 an SD ZIP containing the compiled game and assets. Firmware is installed once;
 changing games only requires replacing the ROM and assets.
 
+## Set up on Windows (PowerShell 7)
+
+This workflow builds both the RP2350 firmware and the browser WASM runtime
+natively on Windows using PowerShell 7 and RubyInstaller with DevKit.
+
+### 1. Enable Windows Developer Mode
+
+The pinned `deps/picoruby` checkout contains Git symbolic links. Enable Windows
+**Developer Mode** first so non-elevated processes can create symlinks:
+
+- **Settings**: **Settings → System → For developers → Developer Mode** (`On`)
+- **Or from an elevated PowerShell**:
+
+```powershell
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
+```
+
+### 2. Install host tools
+
+From an elevated PowerShell, install the required packages via `winget`. Skip
+`Arm.GnuArmEmbeddedToolchain` if you only want browser builds, and install
+Python 3 (via `uv`, `winget`, or python.org) if not already present:
+
+```powershell
+@(
+  "Microsoft.PowerShell",
+  "Git.Git",
+  "Kitware.CMake",
+  "Ninja-build.Ninja",
+  "RubyInstallerTeam.RubyWithDevKit.3.4",
+  "Arm.GnuArmEmbeddedToolchain"
+) | ForEach-Object {
+  winget install --exact --id $_ --accept-package-agreements --accept-source-agreements
+}
+```
+
+Open a new **PowerShell 7 (`pwsh`)** window, enable the MSYS2 toolchain (`cc`,
+`gcc`, `make`) with `ridk enable`, and check the installed tools. If `cc` is
+missing, run `ridk install 3` to install the MSYS2 development toolchain.
+
+```powershell
+ridk enable
+ruby --version
+ruby -S rake --version
+cc --version
+cmake --version
+ninja --version
+python --version
+```
+
+### 3. Get the repository and pinned dependencies
+
+```powershell
+git clone https://github.com/ngtyuk/picorubitto.git
+cd picorubitto
+ruby tools/build/workflow.rb setup
+ruby tools/build/workflow.rb doctor
+```
+
+On Windows, `workflow.rb setup` automatically passes `-c core.symlinks=true` so
+Git materializes symbolic links inside `deps/`. Confirm that PicoRuby, Pico SDK,
+and FatFs all report `locked`.
+
+### 4. Install Emscripten
+
+```powershell
+git clone https://github.com/emscripten-core/emsdk.git "$HOME\emsdk"
+& "$HOME\emsdk\emsdk.bat" install 6.0.8
+& "$HOME\emsdk\emsdk.bat" activate 6.0.8
+```
+
+In each new PowerShell 7 terminal used for builds, **always run `emsdk_env.ps1`
+before `ridk enable`**. Running `ridk enable` first sets `MSYSTEM`, which causes
+`emsdk_env.ps1` to rewrite `PATH` into POSIX format and breaks command lookup in
+PowerShell.
+
+```powershell
+& "$HOME\emsdk\emsdk_env.ps1"
+$env:EM_NODE_JS = $env:EMSDK_NODE
+ridk enable
+emcc --version
+```
+
+### 5. Build the engine, Studio, and sample ROMs
+
+Run the build commands in the same PowerShell 7 terminal. When
+`arm-none-eabi-gcc.exe` is on `PATH`, `ARM_TOOLCHAIN` is detected automatically
+(set `$env:ARM_TOOLCHAIN` to override). When `ninja` is available, `workflow.rb`
+automatically passes `-G Ninja` to CMake on Windows.
+
+```powershell
+# Build both RP2350 UF2 firmware and browser WASM runtime
+ruby tools/build/workflow.rb engine
+
+# Build Browser Studio compiler (browser-only setups can run just this)
+ruby tools/build/workflow.rb studio
+
+# Compile sample ROMs (uses build/mruby-vm-speed/mrbc/default/bin/mrbc.exe)
+ruby tools/build/workflow.rb game examples/games/2d
+ruby tools/build/workflow.rb game examples/games/3d
+```
+
+Serve the repository root over HTTP to run the browser demos and Studio:
+
+```powershell
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+When running native CMake tests directly (such as
+`tests/native/clock_profile_test.rb`), set `$env:CMAKE_GENERATOR = "Ninja"`
+before running Ruby.
+
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
 | Ruby version error / Rake missing | Check `ruby --version` and `ruby -S rake --version`; install Rake with the selected Ruby. |
 | `doctor` says `not installed` or a revision is not locked | Run `setup`; it stops if a dependency checkout has local changes. Keep those changes and resolve the checkout separately. |
-| Emscripten not found | Source your `emsdk_env.sh`; check `EMSDK`, `EMSDK_NODE`, and `EM_NODE_JS` in the build terminal. |
+| Emscripten not found | Source your `emsdk_env.sh` (or run `emsdk_env.ps1` on Windows); check `EMSDK`, `EMSDK_NODE`, and `EM_NODE_JS` in the build terminal. |
+| Commands like `ruby` disappear after `emsdk_env.ps1` on Windows | `ridk enable` sets `MSYSTEM`, causing `emsdk_env.ps1` to rewrite `PATH` to POSIX syntax. Open a fresh PowerShell 7 session and run `emsdk_env.ps1` **before** `ridk enable`. |
+| `mrblib` or `mbedtls` fails during Windows build | Symbolic links were checked out as plain text files because Developer Mode was off. Enable Windows Developer Mode and re-checkout `deps/picoruby`. |
 | Arm toolchain not found | Set `ARM_TOOLCHAIN` to the directory containing `arm-none-eabi-gcc`, `arm-none-eabi-ld`, and `arm-none-eabi-ar`. |
 | Browser runtime / Studio compiler returns 404 | Build the corresponding runtime, and start the HTTP server from the repository root. |
 | Emulator game list is empty | Open a bundled demo first; the main selector lists games in your local `local-games/` directory. |
