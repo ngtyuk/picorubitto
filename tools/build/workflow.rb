@@ -21,7 +21,23 @@ SUPPORTED_PICO_BOARDS = [
   'weact_studio_rp2350b_core',
   PIZERO_BOARD
 ].freeze
-DEFAULT_ARM_TOOLCHAIN = ENV['ARM_TOOLCHAIN']
+WINDOWS = RbConfig::CONFIG['host_os'].match?(/mswin|mingw|cygwin/i)
+EXEEXT = RbConfig::CONFIG['EXEEXT']
+
+def find_executable(name, path = ENV['PATH'])
+  filename = !EXEEXT.empty? && !name.end_with?(EXEEXT) ? "#{name}#{EXEEXT}" : name
+  path.to_s.split(File::PATH_SEPARATOR).each do |dir|
+    next if dir.empty?
+    candidate = File.join(dir, filename)
+    return candidate if File.file?(candidate)
+  end
+  nil
+end
+
+DEFAULT_ARM_TOOLCHAIN = ENV['ARM_TOOLCHAIN'] || begin
+  arm_gcc = find_executable('arm-none-eabi-gcc')
+  arm_gcc && File.dirname(arm_gcc)
+end
 
 def fail_with(message)
   warn "workflow: #{message}"
@@ -48,15 +64,19 @@ end
 
 def emscripten_environment(base_path = ENV['PATH'])
   root = ENV['EMSDK']
-  unless root && File.file?(File.join(root, 'emsdk_env.sh'))
-    fail_with('Emscripten not found; source /path/to/emsdk/emsdk_env.sh before building')
+  env_scripts = %w[emsdk_env.sh emsdk_env.ps1 emsdk_env.bat]
+  unless root && env_scripts.any? { |name| File.file?(File.join(root, name)) }
+    hint = WINDOWS ? 'run emsdk_env.ps1' : 'source /path/to/emsdk/emsdk_env.sh'
+    fail_with("Emscripten not found; #{hint} before building")
   end
 
   node = ENV['EMSDK_NODE']
-  node ||= Dir[File.join(root, 'node', '*', 'bin', 'node')].sort.last
+  node ||= Dir[File.join(root, 'node', '*', 'bin', 'node'),
+               File.join(root, 'node', '*', 'node.exe')].sort.last
   python = ENV['EMSDK_PYTHON']
-  python ||= Dir[File.join(root, 'python', '*', 'bin', 'python3')].sort.last
-  path_entries = [root, File.join(root, 'upstream', 'emscripten'), base_path]
+  python ||= Dir[File.join(root, 'python', '*', 'bin', 'python3'),
+                 File.join(root, 'python', '*', 'python.exe')].sort.last
+  path_entries = [root, File.join(root, 'upstream', 'emscripten'), node && File.dirname(node), base_path]
   environment = {
     'EMSDK' => root,
     'PATH' => path_entries.compact.join(File::PATH_SEPARATOR)
@@ -254,18 +274,21 @@ def engine_workflow(argv)
   if options[:firmware]
     arm_toolchain = options[:arm_toolchain]
     fail_with('Arm GNU Toolchain not found; pass --arm-toolchain PATH') unless arm_toolchain && Dir.exist?(arm_toolchain)
-    arm_gcc = File.join(arm_toolchain, 'arm-none-eabi-gcc')
-    arm_ld = File.join(arm_toolchain, 'arm-none-eabi-ld')
-    arm_ar = File.join(arm_toolchain, 'arm-none-eabi-ar')
+    arm_gcc = File.join(arm_toolchain, "arm-none-eabi-gcc#{EXEEXT}")
+    arm_ld = File.join(arm_toolchain, "arm-none-eabi-ld#{EXEEXT}")
+    arm_ar = File.join(arm_toolchain, "arm-none-eabi-ar#{EXEEXT}")
     require_file(arm_gcc, 'Arm C compiler')
     require_file(arm_ld, 'Arm linker')
     require_file(arm_ar, 'Arm archiver')
 
+    # mruby executes compiler commands unquoted; resolve via PATH when the toolchain path contains spaces.
+    use_bare_arm = arm_toolchain.include?(' ')
     common_environment = common_environment.merge(
       'ARM_TOOLCHAIN' => arm_toolchain,
-      'ARM_NONE_EABI_GCC' => arm_gcc,
-      'ARM_NONE_EABI_LD' => arm_ld,
-      'ARM_NONE_EABI_AR' => arm_ar
+      'ARM_NONE_EABI_GCC' => use_bare_arm ? 'arm-none-eabi-gcc' : arm_gcc,
+      'ARM_NONE_EABI_LD' => use_bare_arm ? 'arm-none-eabi-ld' : arm_ld,
+      'ARM_NONE_EABI_AR' => use_bare_arm ? 'arm-none-eabi-ar' : arm_ar,
+      'PATH' => [arm_toolchain, common_environment['PATH']].compact.join(File::PATH_SEPARATOR)
     )
 
     vm_settings = {
@@ -289,15 +312,24 @@ def engine_workflow(argv)
     run_rake(common_environment, picoruby_root, 'build')
     PicoRubyGaming::VMProfile.record(mruby_build_dir, vm_settings)
 
-    cmake_args = [
-      'cmake', '-S', ROOT, '-B', firmware_dir,
+    cmake_args = ['cmake', '-S', ROOT, '-B', firmware_dir]
+    if WINDOWS && ENV['CMAKE_GENERATOR'].to_s.empty?
+      if find_executable('ninja', common_environment['PATH'])
+        cmake_args.concat(['-G', 'Ninja'])
+      elsif find_executable('mingw32-make', common_environment['PATH'])
+        cmake_args.concat(['-G', 'MinGW Makefiles'])
+      elsif find_executable('make', common_environment['PATH'])
+        cmake_args.concat(['-G', 'Unix Makefiles'])
+      end
+    end
+    cmake_args.concat([
       "-DCMAKE_BUILD_TYPE=#{options[:build_type]}",
       "-DPICO_BOARD=#{options[:board]}",
       "-DPICORUBY_ROOT=#{picoruby_root}",
       "-DPICORUBY_BUILD_DIR=#{mruby_build_dir}",
       "-DPICO_TOOLCHAIN_PATH=#{arm_toolchain}",
       '-DPICO_NO_PICOTOOL=1'
-    ]
+    ])
     cmake_args.concat([
       "-DGAME_ENABLE_PROFILING=#{options[:profiling] ? 'ON' : 'OFF'}",
       "-DGAME_VM_STATE_REGION=#{options[:vm_state]}",
@@ -423,7 +455,8 @@ def doctor_workflow
   puts "Project: #{ROOT}"
   puts "PicoRuby: #{ENV.fetch('PICORUBY_ROOT', DEFAULT_PICORUBY_ROOT)}"
   puts "Arm toolchain: #{DEFAULT_ARM_TOOLCHAIN || '(not found)'}"
-  puts "Emscripten: #{ENV['EMSDK'] || '(not configured; source emsdk_env.sh)'}"
+  emsdk_hint = WINDOWS ? 'run emsdk_env.ps1' : 'source emsdk_env.sh'
+  puts "Emscripten: #{ENV['EMSDK'] || "(not configured; #{emsdk_hint})"}"
   puts "Run `ruby tools/build/workflow.rb engine` to perform a full engine rebuild."
 end
 
