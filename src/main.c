@@ -49,6 +49,7 @@ main(void)
   game_clock_init();
   game_usb_input_pre_stdio_init();
   stdio_init_all();
+  game_usb_input_post_stdio_init();
   /* Give a USB CDC serial monitor time to open before the boot log. */
   sleep_ms(2000);
   printf("PicoRubitto boot\n");

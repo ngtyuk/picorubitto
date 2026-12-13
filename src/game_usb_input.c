@@ -202,8 +202,24 @@ void
 game_usb_input_pre_stdio_init(void)
 {
   /* Initialize native USB device (RHPORT 0) before stdio_init_all() so
-   * PIO-USB host (RHPORT 1) can be configured later after clock/PIO setup. */
-  tud_init(0);
+   * PIO-USB host (RHPORT 1) can be configured later after clock/PIO setup.
+   * Keep USBCTRL_IRQ at the same priority as the PIO-USB SOF alarm (0x40)
+   * so neither preempts the other while both stay above I2S/timers (0x80). */
+  const tusb_rhport_init_t dev_init = {
+    .role = TUSB_ROLE_DEVICE,
+    .speed = TUSB_SPEED_FULL,
+  };
+  irq_set_priority(USBCTRL_IRQ, 0x40u);
+  tusb_rhport_init(0, &dev_init);
+}
+
+void
+game_usb_input_post_stdio_init(void)
+{
+  /* Lower the stdio_usb CDC worker IRQ below I2S/timers and kick it once
+   * in case the host sent a bus reset before stdio_usb_init() hooked USBCTRL_IRQ. */
+  irq_set_priority(PICO_STDIO_USB_LOW_PRIORITY_IRQ, 0xC0u);
+  irq_set_pending(PICO_STDIO_USB_LOW_PRIORITY_IRQ);
 }
 
 bool
@@ -259,8 +275,12 @@ game_usb_input_init(void)
     printf("USB: tuh_configure(PIO-USB) failed\n");
     return false;
   }
-  if (!tuh_init(USB_HOST_RHPORT)) {
-    printf("USB: tuh_init(%u) failed\n", (unsigned)USB_HOST_RHPORT);
+  const tusb_rhport_init_t host_init = {
+    .role = TUSB_ROLE_HOST,
+    .speed = TUSB_SPEED_FULL,
+  };
+  if (!tusb_rhport_init(USB_HOST_RHPORT, &host_init)) {
+    printf("USB: tusb_rhport_init(%u) failed\n", (unsigned)USB_HOST_RHPORT);
     return false;
   }
 
