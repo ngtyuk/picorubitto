@@ -358,6 +358,7 @@ if(GAME_USB_GAMEPAD)
   target_sources(pico_ruby_gaming PRIVATE src/game_usb_input.c)
   target_compile_definitions(pico_ruby_gaming PRIVATE
     PICO_STDIO_USB_ENABLE_TINYUSB_INIT=0
+    PICO_STDIO_USB_ENABLE_IRQ_BACKGROUND_TASK=1
     PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=1
     PICO_PIO_USE_GPIO_BASE=1
   )
