@@ -1,7 +1,7 @@
 # Webフロントエンド
 
 Web画面は[Funicular](https://github.com/picoruby/funicular)の`Component`とVirtual DOMで
-描画します。Studio、ドット絵ツール、通常エミュレータ、2D・3Dサンプル、APIテスト、
+描画します。Studio、ドット絵ツール、3Dモデルツール、BGMツール、通常エミュレータ、2D・3Dサンプル、APIテスト、
 Studio内プレビューが対象です。HTMLはCSS・スクリプトの読み込みとマウント先だけを持ちます。
 Studioのドキュメント画面もFunicularで構成し、`docs/api-reference.md`を同梱した
 Markedで表示します。本文の正本はMarkdownのまま管理します。
@@ -13,12 +13,19 @@ Markedで表示します。本文の正本はMarkdownのまま管理します。
 | `web/components.rb` | 共通コンポーネント、ゲーム操作ボタン |
 | `web/start.rb` | ページに応じたFunicularの起動 |
 | `web/boot.js` | PicoRuby WASMの初期化、Rubyソースの読み込み順、協調スケジューラ |
-| `studio/studio.rb` | 画面、ビルド・構文チェックの制御、診断・素材一覧と操作 |
+| `studio/studio.rb` | コード画面、ビルド・構文チェックの制御、診断・素材一覧と操作 |
+| `studio/tool-page.rb` | 独立ツールページ（`pixel.html` / `model3d.html` / `bgm.html`）の共通ヘッダ・ナビゲーション枠 |
 | `studio/pixel-editor.rb` | 描画ツール・パレット・コマ一覧・使用例の表示と操作 |
+| `studio/model3d-editor.rb` | 頂点・辺・面一覧、座標編集、プリセット、Rubyコード出力の表示と操作 |
+| `studio/bgm-editor.rb` | トラック一覧・曲設定・ドラムレーン・使用例の表示と操作 |
 | `studio/runner.rb` | プレビューの待機・実行表示、ゲーム操作ボタン |
 | `emulator/shell.rb` | ゲーム選択、参照素材の探索方針、サンプル・テスト画面 |
-| `studio/studio-bridge.js` | Workerとのコンパイル通信、IndexedDB、PNG変換、ZIP、iframeとの通信 |
+| `studio/studio-store.js` | 全ページ共通のIndexedDB原子的マージ保存、`BroadcastChannel`によるタブ間リアルタイム同期 |
+| `studio/studio-bridge.js` | Workerとのコンパイル通信、PNG変換、ZIP、iframeとの通信、他タブ更新の反映 |
+| `studio/tool-page-bridge.js` | 独立ツールページ用の自動保存・遷移前フラッシュ・素材／コード連携ブリッジ |
 | `studio/pixel-editor.js`, `studio/pixel-art-model.js` | Pointer Capture、Canvas、アニメーション、TypedArrayの画素・履歴・RAW/PNG変換 |
+| `studio/model3d-editor.js`, `studio/model3d-model.js` | 頂点ハンドル操作・辺接続・面張り・面塗り・裏面表示・平行投影対応の3Dメッシュエディタ、`Game::ThreeD::Model`のRubyコード生成 |
+| `studio/bgm-editor.js`, `studio/bgm-model.js`, `studio/bgm-synth.js` | 可視領域仮想スクロールCanvas・CSSプレイヘッド、Web Audioシンセ・スケジューラ、8-bitモノラルWAV生成 |
 | `studio/runner-bridge.js` | 親画面との通信、MRBと素材の受け渡し |
 | `studio/key-config.js` | Studio共通のキー割り当て、競合時の入れ替え、ブラウザへの保存 |
 | `emulator/browser-bridge.js` | HTTPのディレクトリ一覧・ソース取得、ゲームの起動 |
@@ -62,13 +69,18 @@ Rubyの制御テストは、WASMビルドと同じPicoRuby checkoutのFunicular�
 ```sh
 ruby tests/web/components_test.rb
 node --test tests/web/pixel-art-model.test.js
+node --test tests/web/model3d-model.test.js
+node --test tests/web/bgm-model.test.js
 node --test tests/web/key-config.test.js
 ```
 
 ブラウザでは以下を確認します。
 
 - Studioの構文チェック、エラー位置への移動、実行・再実行、素材追加、SD用ZIP、自動保存の復元
+- 「コード」「ドット絵」「3Dモデル」「BGM」タブの切り替えと再編集の導線
 - ドット絵の描画、Undo/Redo、コマ追加・複製・並べ替え・再生、PNG入出力、素材更新
+- 3Dモデルのパーツ編集、面ペイント、Rubyコード生成、エミュレータ実行
+- BGMのマルチトラック・楽器切替、ピアノロール・ドラムレーン入力、再生、8-bitモノラルWAV書き出し、エミュレータ再生
 - 通常ゲームの切り替えと隣接ゲームの共有素材、2D・3Dサンプル、契約テストの緑画面
 - キーボード・画面ボタン、シンタックスハイライト、スマートフォン幅の表示
 

@@ -1,7 +1,12 @@
 @import url("../emulator/theme.css");
 
 body { min-height: 100vh; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px 32px; border-bottom: 2px solid var(--line); }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 32px; border-bottom: 2px solid var(--line); }
+.workspace-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 12px 32px 0; border-bottom: 2px solid var(--line); background: #f3ead3; }
+.workspace-tab { position: relative; bottom: -2px; display: inline-block; padding: 9px 18px; border: 2px solid var(--line); border-radius: 0; color: var(--muted); background: #efe4c8; font-size: 13px; font-weight: 700; text-decoration: none; }
+.workspace-tab:hover { color: var(--ink); background: var(--yellow); }
+.workspace-tab[aria-selected="true"], .workspace-tab[aria-current="page"] { color: var(--ink); background: var(--paper); border-bottom-color: var(--paper); }
+.tool-workspace { padding: 28px 32px 24px; }
 .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
 .docs-link { font-size: 12px; font-weight: 700; }
 .brand h1 { margin: 0; padding-left: 24px; border-left: 2px solid var(--shadow); font-size: 24px; }
@@ -58,6 +63,8 @@ h2, h3, p { margin: 0; }
 .asset-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--shadow); font-size: 12px; }
 .asset-meta { min-width: 0; overflow-wrap: anywhere; }
 .asset-source { color: var(--muted); margin-left: 7px; }
+.asset-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+.asset-edit { border: 0; padding: 6px; color: var(--green); background: transparent; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .asset-remove { min-width: 28px; min-height: 28px; border: 0; color: var(--red); background: transparent; font-size: 20px; }
 .preview-panel { display: flex; flex-direction: column; }
 .preview-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
@@ -100,6 +107,9 @@ h2, h3, p { margin: 0; }
 }
 @media (max-width: 560px) {
   .topbar { padding: 20px 16px; gap: 20px; }
+  .workspace-tabs { padding: 10px 16px 0; gap: 4px; }
+  .workspace-tab { flex: 1; padding: 8px 10px; font-size: 12px; text-align: center; }
+  .tool-workspace { padding: 16px; }
   .brand { gap: 14px; }
   .brand h1 { padding-left: 14px; font-size: 20px; }
   .brand-link { font-size: 11px; gap: 8px; }

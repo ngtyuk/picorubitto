@@ -28,10 +28,13 @@ samples = sample_dirs.map do |id, title, path|
 end
 
 files = %w[
-  studio/index.html studio/runner.html studio/docs.html studio/studio.css studio/pixel-editor.css studio/docs.css
-  studio/runner.css studio/studio.rb studio/pixel-editor.rb studio/runner.rb studio/docs.rb studio/docs-bridge.js
-  studio/studio-bridge.js studio/runner-bridge.js studio/compiler-worker.js studio/i18n.js
-  studio/pixel-art-model.js studio/pixel-editor.js studio/key-config.js studio/rgb565.js studio/editor-indent.js
+  studio/index.html studio/pixel.html studio/model3d.html studio/bgm.html studio/runner.html studio/docs.html
+  studio/studio.css studio/pixel-editor.css studio/model3d-editor.css studio/bgm-editor.css studio/docs.css studio/runner.css
+  studio/studio.rb studio/tool-page.rb studio/pixel-editor.rb studio/model3d-editor.rb studio/bgm-editor.rb studio/runner.rb studio/docs.rb
+  studio/studio-store.js studio/studio-bridge.js studio/tool-page-bridge.js studio/runner-bridge.js studio/docs-bridge.js studio/compiler-worker.js studio/i18n.js
+  studio/pixel-art-model.js studio/pixel-editor.js studio/model3d-model.js studio/model3d-editor.js
+  studio/bgm-model.js studio/bgm-synth.js studio/bgm-editor.js
+  studio/key-config.js studio/rgb565.js studio/editor-indent.js
   studio/vendor/prism/LICENSE studio/vendor/prism/prism-core.min.js
   studio/vendor/prism/prism-clike.min.js studio/vendor/prism/prism-ruby.min.js
   studio/vendor/marked/marked.umd.js studio/vendor/marked/LICENSE.md docs/api-reference.md

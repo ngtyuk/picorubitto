@@ -19,7 +19,8 @@ window.GamingWeb = {
     document.dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(value) }));
   },
   reportFailure(message) {
-    if (page !== 'studio' && window.GameSystemScreen && document.getElementById('screen')) {
+    const studioPages = ['studio', 'pixel', 'model3d', 'bgm'];
+    if (!studioPages.includes(page) && window.GameSystemScreen && document.getElementById('screen')) {
       window.GameSystemScreen.error('SYSTEM');
       console.error(message);
       return;
@@ -73,7 +74,13 @@ try {
   window.GamingWeb.version = await manifest.json();
   const pageScripts = page === 'studio'
     ? ['vendor/prism/prism-core.min.js', 'vendor/prism/prism-clike.min.js', 'vendor/prism/prism-ruby.min.js',
-       'pixel-art-model.js', 'pixel-editor.js', 'key-config.js', 'studio-bridge.js']
+       'studio-store.js', 'key-config.js', 'studio-bridge.js']
+    : page === 'pixel'
+    ? ['studio-store.js', 'pixel-art-model.js', 'pixel-editor.js', 'tool-page-bridge.js']
+    : page === 'model3d'
+    ? ['studio-store.js', 'model3d-model.js', 'model3d-editor.js', 'tool-page-bridge.js']
+    : page === 'bgm'
+    ? ['studio-store.js', 'bgm-model.js', 'bgm-synth.js', 'bgm-editor.js', 'tool-page-bridge.js']
     : page === 'runner' ? ['../emulator/system-screen.js', 'key-config.js', 'runner-bridge.js']
     : page === 'docs' ? ['vendor/marked/marked.umd.js', 'docs-bridge.js'] : ['system-screen.js', 'browser-bridge.js'];
   for (const script of pageScripts) await window.GamingWeb.loadScript(script);

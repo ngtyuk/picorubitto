@@ -13,6 +13,10 @@ end
 $LOAD_PATH.unshift(framework)
 %w[0_tags version environment_inquirer funicular debug styles vdom differ runtime view_context component].each { |name| require name }
 require_relative '../../web/components'
+require_relative '../../studio/pixel-editor'
+require_relative '../../studio/model3d-editor'
+require_relative '../../studio/bgm-editor'
+require_relative '../../studio/tool-page'
 require_relative '../../studio/studio'
 require_relative '../../emulator/shell'
 
@@ -203,5 +207,23 @@ class WebComponentsTest < Minitest::Test
   def test_asset_discovery_handles_static_names_and_skips_interpolation
     source = %q{a = 'hero.raw'; b = "sound.WAV"; c = 'hero.raw'; d = "font.pbf"; e = "map#{n}.raw"}
     assert_equal ['hero.raw', 'sound.WAV', 'font.pbf'], EmulatorComponent.new.source_asset_names(source)
+  end
+
+  def test_standalone_tool_pages_declare_distinct_active_page_ids
+    assert_equal 'pixel', PixelPageComponent.new.active_page_id
+    assert_equal 'model3d', Model3DPageComponent.new.active_page_id
+    assert_equal 'bgm', BgmPageComponent.new.active_page_id
+  end
+
+  def test_studio_and_standalone_tool_components_render_without_dsl_collisions
+    [StudioUnderTest, PixelPageComponent, Model3DPageComponent, BgmPageComponent,
+     PixelEditorComponent, Model3DEditorComponent, BgmEditorComponent].each do |klass|
+      klass.validate_dsl_conflicts!
+      instance = klass.new
+      instance.instance_variable_set(:@rendering, true)
+      instance.instance_variable_set(:@current_children, [])
+      vnode = instance.render
+      assert vnode, "#{klass} should render a VNode"
+    end
   end
 end

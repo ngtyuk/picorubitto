@@ -21,7 +21,6 @@ function createStudioBridge() {
   const assetFiles = document.getElementById('asset-files');
   const cursorPosition = document.getElementById('cursor-position');
   const runner = document.getElementById('runner');
-  const pixelDialog = document.getElementById('pixel-dialog');
   const colorDialog = document.getElementById('color-dialog');
   const colorPicker = document.getElementById('color-picker');
   const colorHex = document.getElementById('color-hex');
@@ -65,25 +64,12 @@ function createStudioBridge() {
   colorPicker.addEventListener('input', () => updateColor(colorPicker.value, true));
   colorHex.addEventListener('input', () => updateColor(colorHex.value.trim()));
 
+  const store = window.StudioStore;
   const state = {
     projectName: 'my-game', assets: new Map(), lastBuild: null, pendingRun: null,
     runNumber: 0, requestNumber: 0, pendingRequests: new Map(), checkTimer: null,
-    saveTimer: null, db: null, assetErrors: [], samples: [], sampleStatus: 'loading', runErrored: false
+    saveTimer: null, dbReady: false, assetErrors: [], samples: [], sampleStatus: 'loading', runErrored: false
   };
-
-  const pixelEditor = new PixelArtEditor(pixelDialog, {
-    onChange: scheduleSave,
-    onApply({ name, bytes, pixelArt, sourceAssetName }) {
-      if (!safeAssetName(name)) throw new Error(t('素材の名前を確認してください', 'Check the asset name'));
-      if (state.assets.has(name) && (name !== sourceAssetName || !state.assets.get(name).pixelArt)) {
-        throw new Error(t('名前を変えて追加してください', 'Choose a different name'));
-      }
-      state.assets.set(name, { name, bytes, sourceName: name,
-        type: 'application/octet-stream', pixelArt: { ...pixelArt, sourceAssetName: name } });
-      renderAssets();
-      scheduleSave();
-    }
-  });
 
   const compiler = new Worker(window.GamingWeb.resource('compiler-worker.js'), { type: 'module' });
   compiler.addEventListener('message', (event) => {
@@ -221,7 +207,9 @@ function createStudioBridge() {
 
   function assetList() {
     return [...state.assets.values()].sort((a, b) => a.name.localeCompare(b.name)).map((asset) => ({
-      name: asset.name, sourceName: asset.sourceName, editable: !!asset.pixelArt
+      name: asset.name, sourceName: asset.sourceName,
+      editable: !!(asset.pixelArt || asset.bgm),
+      editKind: asset.pixelArt ? 'pixel' : (asset.bgm ? 'bgm' : null)
     }));
   }
 
@@ -314,59 +302,58 @@ function createStudioBridge() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function openDatabase() {
-    if (!('indexedDB' in window)) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      const request = indexedDB.open('pico-ruby-gaming-studio', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-    });
-  }
-
-  function scheduleSave() {
+  function scheduleSave(resetDrafts = false) {
     projectChanged = true;
     clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(saveProject, 250);
+    state.saveTimer = setTimeout(() => { saveProject(resetDrafts); }, 250);
   }
 
-  function saveProject() {
-    if (!state.db) { publish({ save: t('保存エラー', 'Save failed') }); return Promise.resolve(false); }
-    const project = {
-      id: 'current', projectName: state.projectName, source: editor.value,
-      pixelArt: pixelEditor.serialize(),
-      assets: [...state.assets.values()].map((asset) => ({ name: asset.name, sourceName: asset.sourceName,
-        type: asset.type, bytes: asset.bytes.slice().buffer, pixelArt: asset.pixelArt }))
-    };
-    const transaction = state.db.transaction('projects', 'readwrite');
-    transaction.objectStore('projects').put(project);
-    return new Promise((resolve) => {
-      transaction.oncomplete = () => { publish({ save: t('自動保存', 'Saved automatically') }); resolve(true); };
-      transaction.onerror = transaction.onabort = () => { publish({ save: t('保存エラー', 'Save failed') }); resolve(false); };
-    });
+  async function saveProject(resetDrafts = false) {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+    if (!state.dbReady) { publish({ save: t('保存エラー', 'Save failed') }); return false; }
+    const serializedAssets = [...state.assets.values()].map((asset) => ({
+      name: asset.name, sourceName: asset.sourceName,
+      type: asset.type, bytes: asset.bytes.slice().buffer,
+      pixelArt: asset.pixelArt, bgm: asset.bgm
+    }));
+    const res = await store.update((project) => {
+      project.projectName = state.projectName;
+      project.source = editor.value;
+      project.assets = serializedAssets;
+      if (resetDrafts) {
+        project.pixelArt = null;
+        project.model3d = null;
+        project.bgm = null;
+      }
+    }, resetDrafts ? 'project' : 'code');
+    publish({ save: res.ok ? t('自動保存', 'Saved automatically') : t('保存エラー', 'Save failed') });
+    return res.ok;
   }
 
-  function loadProject(db) {
-    if (!db) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      const request = db.transaction('projects', 'readonly').objectStore('projects').get('current');
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => resolve(null);
+  async function navigateTo(href) {
+    releaseKeys();
+    await saveProject();
+    location.href = href;
+  }
+
+  function applyAssets(rawAssets) {
+    state.assets.clear();
+    (rawAssets || []).forEach((asset) => {
+      state.assets.set(asset.name, { name: asset.name, sourceName: asset.sourceName || asset.name,
+        type: asset.type || 'application/octet-stream', bytes: new Uint8Array(asset.bytes),
+        pixelArt: asset.pixelArt, bgm: asset.bgm });
     });
+    renderAssets();
   }
 
   function applyProject(project) {
     state.projectName = project.projectName || 'my-game';
     projectNameInput.value = state.projectName;
     editor.value = project.source || DEFAULT_SOURCE;
-    state.assets.clear();
     state.assetErrors = [];
-    (project.assets || []).forEach((asset) => {
-      state.assets.set(asset.name, { name: asset.name, sourceName: asset.sourceName || asset.name,
-        type: asset.type || 'application/octet-stream', bytes: new Uint8Array(asset.bytes), pixelArt: asset.pixelArt });
-    });
-    pixelEditor.load(project.pixelArt);
-    renderAssets(); reportAssets(); updateEditorDecorations(); scheduleSyntaxCheck();
+    applyAssets(project.assets);
+    reportAssets(); updateEditorDecorations(); scheduleSyntaxCheck();
   }
 
   function isTypingTarget(target) {
@@ -404,7 +391,6 @@ function createStudioBridge() {
   editor.addEventListener('click', updateEditorDecorations);
   editor.addEventListener('keyup', updateEditorDecorations);
   Object.assign(window.StudioBridge, {
-    pixel: pixelEditor,
     editSource: invalidateBuild,
     projectName(value) { state.projectName = value; scheduleSave(); },
     cancelCheck() { clearTimeout(state.checkTimer); },
@@ -487,15 +473,19 @@ function createStudioBridge() {
         applyProject({ projectName: sample.id, source, assets });
         state.lastBuild = null;
         if (!fromLink || state.runNumber > 0 || state.pendingRun) stopPreview();
-        scheduleSave();
+        scheduleSave(true);
       } catch (error) {
         state.assetErrors = [{ severity: 'error', line: 0, column: 0, message: error.message }];
         reportAssets();
       }
     },
     openPixel(name) {
-      const asset = state.assets.get(name);
-      pixelEditor.open(asset?.pixelArt ? { ...asset.pixelArt, sourceAssetName: name } : null);
+      const url = name ? `pixel.html?asset=${encodeURIComponent(name)}` : 'pixel.html';
+      navigateTo(url);
+    },
+    openBgm(name) {
+      const url = name ? `bgm.html?asset=${encodeURIComponent(name)}` : 'bgm.html';
+      navigateTo(url);
     },
     removeAsset(name) { state.assets.delete(name); renderAssets(); scheduleSave(); },
     async importSource() {
@@ -520,10 +510,35 @@ function createStudioBridge() {
     newProject() {
       if (!window.confirm(t('現在のコードと素材を新規プロジェクトで置き換えますか？', 'Replace the current code and assets with a new project?'))) return;
       applyProject({ projectName: 'my-game', source: DEFAULT_SOURCE, assets: [] });
-      state.lastBuild = null; stopPreview(); scheduleSave();
+      state.lastBuild = null; stopPreview(); scheduleSave(true);
     }
   });
   window.GamingWeb.ready();
+
+  // Flush pending edits when clicking workspace nav links or leaving page
+  document.addEventListener('click', (event) => {
+    const link = event.target?.closest?.('a.workspace-tab[href]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (link.getAttribute('aria-current') === 'page') { event.preventDefault(); return; }
+    event.preventDefault();
+    navigateTo(link.href);
+  });
+  window.addEventListener('pagehide', () => { if (state.saveTimer) saveProject(); });
+
+  // Live sync when another open tool tab updates assets or source
+  store.subscribe(async (msg) => {
+    if (msg.reason !== 'assets' && msg.reason !== 'source') return;
+    const latest = await store.load();
+    if (!latest) return;
+    if (msg.reason === 'assets') {
+      applyAssets(latest.assets);
+    } else if (msg.reason === 'source' && typeof latest.source === 'string' && latest.source !== editor.value) {
+      editor.value = latest.source;
+      state.lastBuild = null;
+      updateEditorDecorations();
+      scheduleSyntaxCheck();
+    }
+  });
 
   window.addEventListener('keydown', (event) => {
     if (!keyDialog.open || !waitingForKey) return;
@@ -540,7 +555,7 @@ function createStudioBridge() {
   }, true);
   window.addEventListener('keydown', (event) => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target?.matches?.('button, a')) return;
-    if (keyDialog.open || pixelDialog.open || sampleDialog.open || colorDialog.open || isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey || !window.StudioKeys.buttonForKey(event.key)) return;
+    if (keyDialog.open || sampleDialog.open || colorDialog.open || isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey || !window.StudioKeys.buttonForKey(event.key)) return;
     event.preventDefault();
     const key = window.StudioKeys.normalize(event.key);
     heldKeys.set(event.code || key, key);
@@ -596,11 +611,12 @@ function createStudioBridge() {
   });
 
   const projectReady = (async () => {
-    state.db = await openDatabase();
-    const saved = await loadProject(state.db);
+    const db = await store.openDb();
+    state.dbReady = !!db;
+    const saved = await store.load();
     applyProject(saved || { projectName: 'my-game', source: DEFAULT_SOURCE, assets: [] });
     publish({ ready: true });
-    if (!state.db) publish({ save: t('保存エラー', 'Save failed') });
+    if (!state.dbReady) publish({ save: t('保存エラー', 'Save failed') });
     return !!saved;
   })();
 

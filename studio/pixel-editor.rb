@@ -86,10 +86,10 @@ class PixelEditorComponent < GamingComponent
   end
 
   def render
-    tag(:dialog, { "id" => "pixel-dialog", "class" => "pixel-dialog", "aria-labelledby" => "pixel-title" }) do
+    tag(:section, { "id" => "pixel-panel", "class" => "panel tool-panel pixel-panel", "aria-labelledby" => "pixel-title" }) do
       tag(:header, { "class" => "panel-heading" }) do
         tag(:h2, { "id" => "pixel-title" }) { translate_ui('ドット絵', 'Pixel art') }
-        tag(:button, { "id" => "pixel-close", "class" => "button", "type" => "button", onclick: -> { bridge.close } }) { translate_ui('閉じる', 'Close') }
+        tag(:button, { "id" => "pixel-close", "class" => "button", "type" => "button", onclick: -> { bridge.close } }) { translate_ui('コードに戻る', 'Back to code') }
       end
       tag(:div, { "class" => "pixel-body" }) do
         tag(:div, { "class" => "pixel-settings" }) do

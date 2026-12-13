@@ -148,7 +148,10 @@ class StudioComponent < GamingComponent
             end
           end
           tag(:div, class: 'asset-actions') do
-            if asset['editable']
+            if asset['editKind'] == 'bgm'
+              tag(:button, class: 'asset-edit', type: 'button', 'aria-label' => translate_ui("#{name}を編集", "Edit #{name}"),
+                 onclick: -> { bridge.openBgm(name) }) { translate_ui('編集', 'Edit') }
+            elsif asset['editable'] || asset['editKind'] == 'pixel'
               tag(:button, class: 'asset-edit', type: 'button', 'aria-label' => translate_ui("#{name}を編集", "Edit #{name}"),
                  onclick: -> { bridge.openPixel(name) }) { translate_ui('編集', 'Edit') }
             end
@@ -201,6 +204,18 @@ class StudioComponent < GamingComponent
           tag(:button, { "id" => "change-language", disabled: !state[:ui]['ready'], "class" => "button button-quiet", "type" => "button", "aria-label" => translate_ui('英語に切り替え', 'Switch to Japanese'), onclick: -> { bridge.changeLanguage } }) { translate_ui('English', '日本語') }
         end
       end
+      tag(:nav, { "class" => "workspace-tabs", "aria-label" => translate_ui('画面切り替え', 'Switch workspace') }) do
+        [
+          ['code',    './',           translate_ui('コード', 'Code'),      true],
+          ['pixel',   'pixel.html',   translate_ui('ドット絵', 'Pixel art'), false],
+          ['model3d', 'model3d.html', translate_ui('3Dモデル', '3D model'), false],
+          ['bgm',     'bgm.html',     'BGM',                               false]
+        ].each do |tab_id, href, label, current|
+          attrs = { 'id' => "tab-#{tab_id}", 'class' => 'workspace-tab', 'href' => href }
+          attrs['aria-current'] = 'page' if current
+          tag(:a, attrs) { label }
+        end
+      end
       tag(:main, { "class" => "studio-shell" }) do
         tag(:section, { "class" => "panel editor-panel", "aria-label" => translate_ui('Rubyコード', 'Ruby code') }) do
           tag(:div, { "class" => "panel-heading" }) do
@@ -229,6 +244,7 @@ class StudioComponent < GamingComponent
                 tag(:h3) { translate_ui('素材', 'Assets') }
               end
               tag(:button, { "id" => "open-pixel-editor", "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.openPixel } }) { translate_ui('ドット絵', 'Pixel art') }
+              tag(:button, { "id" => "open-bgm-editor", "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.openBgm } }) { 'BGM' }
               tag(:button, { "id" => "open-color-tool", "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.openColorTool } }) { translate_ui('色変換', 'Color converter') }
               tag(:label, { "class" => "button button-quiet upload-label" }) do
                 tag(:span) { translate_ui('素材を追加', 'Add assets') }
@@ -334,7 +350,6 @@ class StudioComponent < GamingComponent
           tag(:button, { "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.resetKeys } }) { translate_ui('初期設定に戻す', 'Restore defaults') }
         end
       end
-      component(PixelEditorComponent)
     end
   end
 end
