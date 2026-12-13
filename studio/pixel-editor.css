@@ -17,6 +17,12 @@
 .pixel-swatch[aria-pressed="true"] { background: var(--swatch); outline: 2px solid var(--ink); outline-offset: 2px; }
 .pixel-color-label { display: flex; align-items: center; gap: 6px; }
 #pixel-color { width: 36px; height: 28px; padding: 1px; }
+.pixel-color-converter { margin-bottom: 12px; }
+.pixel-color-fields, .pixel-color-fields label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pixel-color-fields input { width: 10ch; font-family: var(--mono); }
+.pixel-panel .pixel-color-fields input[aria-invalid="true"] { border-color: var(--red); }
+.pixel-color-converter .hint { margin-top: 6px; }
+#pixel-color-status:empty { margin: 0; }
 .pixel-drawing { display: grid; place-items: center; min-width: 0; min-height: 240px; padding: 14px; border: 2px solid var(--shadow); background: var(--paper); }
 #pixel-canvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
 .pixel-options { margin-top: 14px; color: var(--muted); }

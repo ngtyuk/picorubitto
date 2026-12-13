@@ -15,7 +15,7 @@ Markedで表示します。本文の正本はMarkdownのまま管理します。
 | `web/boot.js` | PicoRuby WASMの初期化、Rubyソースの読み込み順、協調スケジューラ |
 | `studio/studio.rb` | コード画面、ビルド・構文チェックの制御、診断・素材一覧と操作 |
 | `studio/tool-page.rb` | 独立ツールページ（`pixel.html` / `model3d.html` / `bgm.html`）の共通ヘッダ・ナビゲーション枠 |
-| `studio/pixel-editor.rb` | 描画ツール・パレット・コマ一覧・使用例の表示と操作 |
+| `studio/pixel-editor.rb` | 描画ツール・パレット・RGB565変換・コマ一覧・使用例の表示と操作 |
 | `studio/model3d-editor.rb` | 頂点・辺・面一覧、座標編集、プリセット、Rubyコード出力の表示と操作 |
 | `studio/bgm-editor.rb` | トラック一覧・曲設定・ドラムレーン・使用例の表示と操作 |
 | `studio/runner.rb` | プレビューの待機・実行表示、ゲーム操作ボタン |
@@ -78,7 +78,7 @@ node --test tests/web/key-config.test.js
 
 - Studioの構文チェック、エラー位置への移動、実行・再実行、素材追加、SD用ZIP、自動保存の復元
 - 「コード」「ドット絵」「3Dモデル」「BGM」タブの切り替えと再編集の導線
-- ドット絵の描画、Undo/Redo、コマ追加・複製・並べ替え・再生、PNG入出力、素材更新
+- ドット絵の描画、RGB565の変換とコピー、Undo/Redo、コマ追加・複製・並べ替え・再生、PNG入出力、素材更新
 - 3Dモデルのパーツ編集、面ペイント、Rubyコード生成、エミュレータ実行
 - BGMのマルチトラック・楽器切替、ピアノロール・ドラムレーン入力、再生、8-bitモノラルWAV書き出し、エミュレータ再生
 - 通常ゲームの切り替えと隣接ゲームの共有素材、2D・3Dサンプル、契約テストの緑画面
