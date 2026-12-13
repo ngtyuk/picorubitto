@@ -49,8 +49,8 @@ CS1はGP47だけを使用する。容量検出後、ブート時に8MiB以上あ
 段階1を完了し、段階2・3は下記の実機検証で既存ゲームの動作とSDセーブデータの
 読み込みまで確認した。段階4の第1段として、J2（GP28/29）のPIO-USBホストで
 Nintendo Switch Proコントローラー（有線、`0x057E:0x2009`）の入力を既存の10ボタンへ
-統合する試験ビルドを追加した（実機確認待ち）。次は実機で列挙・ボタン応答・
-252MHz／300MHzでのDVI・I2S・SD同時動作を確認し、続けて純正Xboxコントローラー等へ拡張する。
+統合した。次は252MHz／300MHzでの連続運転・抜き差し・USBシリアルログ採取を記録し、
+必要に応じて純正Xboxコントローラー等へ拡張する。
 SPIのSD読み込みがゲームのボトルネックと計測された場合は、
 段階2の結果を基準に4-bit SDIOを別途評価する。
 
@@ -73,6 +73,12 @@ ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero \
 
 UF2は `build/firmware-release-waveshare-rp2350-pizero-dvi-usb-gamepad-audio-i2s/pico_ruby_gaming.uf2` に出る（`--display-output mirror` や `--clock-profile pizero-300` とも組み合わせ可能）。
 起動後、J4のUSB CDCログで `USB: PIO-USB host ready PIO2 ...`、J2接続時の `USB: device mounted ...`・`USB: Nintendo Switch Pro Controller detected`・`USB: Switch Pro input active` およびコントローラーのPlayer 1 LED点灯を確認し、統合テストROMの `BUTTONS` で全10ボタン・同時押し・抜き差しを検証する。
+
+**実機結果（2026-12-13）**　8MiB増設機で300MHz（`pizero-300`）・TFT＋DVIミラーリング・
+I2S音声・内蔵SDの構成に `--usb-gamepad` を有効化し、J2（`GP28=D+`、`GP29=D-`）へ
+有線接続した初代Nintendo Switch Proコントローラーで問題なく操作できることを確認した。
+252MHz版での比較、抜き差し・長時間の連続運転、およびJ4シリアルログ採取（通常DVI版でも
+シリアル接続が不安定な環境要因あり）は未記録。
 
 ### DVIの実装構成
 
