@@ -17,7 +17,8 @@ microSD用ゲーム出力ができるBrowser Studioを含みます。PicoRuby本
 - 320×240・RGB565の画面、スプライト、テクスチャ、ビットマップフォント
 - 十字キー、A/B、L/R、START/SELECT
 - 深度付き低ポリゴン3D、WAV再生（最大4音）、セーブ、矩形衝突判定
-- 対応ボード：Pimoroni Pico Plus 2、WeAct RP2350B Core Board（8MB PSRAM）
+- Pimoroni Pico Plus 2、WeAct RP2350B Core Board（8MB PSRAM）、
+  [Waveshare RP2350-PiZero](docs/rp2350-pizero.md)（8MiB PSRAM増設）に対応
 
 ## イチからセットアップする
 
@@ -159,7 +160,19 @@ ruby tools/build/workflow.rb engine --board weact_studio_rp2350b_core
 ```
 
 UF2は`build/firmware-release-weact-studio-rp2350b-core/pico_ruby_gaming.uf2`です。
-どちらの実機ビルドでも、Studioを使う場合は別途
+
+Waveshare RP2350-PiZeroで外付けST7789Vとmini HDMIのDVIモニターに同じゲームを
+表示するには、次のコマンドを使います。
+
+```sh
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero --display-output mirror
+```
+
+PiZeroでは `tft`（既定、150MHz）、`dvi`、`mirror` を選べます。DVIとミラーは
+既定で定格を超える252MHzで動きます。[配線](docs/hardware.md#waveshare-rp2350-pizeroの場合)と
+[クロック設定](docs/rp2350-pizero.md#ミラー表示とクロック設定)を確認してください。
+
+どのボードでも、Studioを使う場合は別途
 `ruby tools/build/workflow.rb studio`を実行してください。
 
 ### 5. ブラウザでサンプルを動かす
@@ -185,9 +198,8 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ### 6. 実機でサンプルを動かす
 
-対応ボード、配線済みのST7789Vディスプレイ、microSDインターフェース、ボタン、
-音声を使う場合は音声回路が必要です。ボード単体にはこれらの周辺機器が揃っていないため、
-先に[実機ガイド](docs/hardware.md)に従って配線します。
+[実機ガイド](docs/hardware.md)に従い、画面、microSD、ボタン、音声を使う場合は
+音声回路を用意します。PiZeroは内蔵microSDスロットを使います。DVI単独ならTFTは不要です。
 
 実機ビルド後、対応するコンパイラでサンプルROMを生成します。
 

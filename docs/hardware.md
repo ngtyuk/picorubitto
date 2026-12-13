@@ -1,7 +1,7 @@
 # 実機の接続と起動
 
-対応ボードはPimoroni Pico Plus 2（RP2350）とWeAct RP2350B Core Board（8MB PSRAM）です。
-8MiB PSRAMを増設したWaveshare RP2350-PiZero向けには実機評価用UF2を生成できます。
+対応ボードはPimoroni Pico Plus 2（RP2350）、WeAct RP2350B Core Board（8MB PSRAM）、
+[Waveshare RP2350-PiZero](#waveshare-rp2350-pizeroの場合)（8MiB PSRAM増設）です。
 UF2のビルド環境は[セットアップ](getting-started.md)、ゲームROMの生成は
 [ゲーム作成](game-development.md)を参照してください。microSDカードはFAT32で用意します。
 
@@ -89,7 +89,8 @@ PWM版は通常の出力先です。既存のAPI14 ROMと音声素材を継続�
 
 U1に8MiBのPSRAMを実装し、カードを基板内蔵のmicroSDスロットに挿します。
 PSRAM部品の候補と実装前の照合項目は[対応ロードマップ](rp2350-pizero.md#psramの増設)を
-参照してください。画面は外付けST7789V、操作はGPIOボタンです。GP番号と40ピンヘッダーの
+参照してください。画面は外付けST7789V、mini HDMIのDVI、または両方を選べます。
+操作はGPIOボタンです。GP番号と40ピンヘッダーの
 物理ピン番号の対応を下表に示します。
 
 | 機能 | RP2350 GPIO | 物理ピン |
@@ -105,8 +106,17 @@ PSRAM部品の候補と実装前の照合項目は[対応ロードマップ](rp2
 UF2はBOOTを使って書き込み、起動ログはUSB（J4）側で読みます。I2Sを使う場合は
 ビルドコマンドに `--audio-output i2s`を追加します。PIO-USBはGP28/29、
 microSDのDAT2はGP42に配線されているため、I2SのDINはGP17、音量はゲーム側から制御します。
-mini HDMIのDVI出力とPIO-USBホスト入力は[ロードマップ](rp2350-pizero.md#対応ロードマップ)に
+mini HDMI出力を試す場合は[DVI検証用UF2とROM](rp2350-pizero.md#dvi検証用uf2とrom)を使用します。
+DVIとST7789Vに同じ画面を出す場合は、表のTFT信号とモジュール指定の電源・GND・
+バックライトを接続し、[ミラー版](rp2350-pizero.md#ミラー表示とクロック設定)を使います。
+ボタン配線は共通です。PIO-USBホスト入力は[ロードマップ](rp2350-pizero.md#対応ロードマップ)に
 沿って評価します。ピン番号の出典は[Waveshare回路図](https://files.waveshare.com/wiki/RP2350-PiZero/RP2350-PiZero.pdf)です。
+
+**バックライトが点いてもTFTが黒い場合**は、電源を切ってアンプを外し、同じUF2と
+配線のままTFTの表示を確認します。映る場合は、アンプとTFTの電源線・GND線を
+電源側からそれぞれ短く引き、細い配線を長く共有しないようにします。各機器のGNDは
+共通に保ち、電源電圧はモジュールの仕様に合わせます。TFTのSDAはMOSI、SCLはSCKです。
+`TFT: ready` は送信側の準備完了を示し、パネルの表示状態は読み取っていません。
 
 ### Pimoroni Pico Plus 2の場合
 

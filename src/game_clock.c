@@ -13,6 +13,17 @@
 void
 game_clock_init(void)
 {
+#if GAME_DVI || (defined(WAVESHARE_RP2350_PIZERO) && GAME_CLOCK_CUSTOM)
+  /* RP2350 can restore the ROM's divider (observed /3) during PSRAM
+   * detection. Only CLKDIV can be changed while XIP is active. Never
+   * speed up a board that already has a more conservative setting. */
+  uint32_t timing = qmi_hw->m[0].timing;
+  uint32_t div = (timing & QMI_M0_TIMING_CLKDIV_BITS) >> QMI_M0_TIMING_CLKDIV_LSB;
+  if (div && div < PICO_FLASH_SPI_CLKDIV) {
+    qmi_hw->m[0].timing = (timing & ~QMI_M0_TIMING_CLKDIV_BITS) |
+                          (PICO_FLASH_SPI_CLKDIV << QMI_M0_TIMING_CLKDIV_LSB);
+  }
+#endif
 #if GAME_CLOCK_CUSTOM
   /* Before stdio, SPI, audio or Core 1 starts. Keep clk_peri <= 150 MHz;
    * clk_usb and clk_adc retain the SDK's independent 48 MHz source. */

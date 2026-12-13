@@ -49,7 +49,14 @@ int main(int argc, char **argv) {
   uint32_t hz = (uint32_t)strtoul(argv[1], NULL, 10);
   test_clocks[clk_sys] = test_clocks[clk_peri] = hz;
   test_clocks[clk_usb] = test_clocks[clk_adc] = 48000000;
+#if GAME_DVI
+  registers.m[0].timing = 0x1303;
+#endif
   game_clock_init();
+#if GAME_DVI
+  assert(registers.m[0].timing == 0x1304);
+  assert(registers.m[1].timing == 4);
+#endif
 #if GAME_CLOCK_CUSTOM
   assert(clock_calls == 1);
   assert(test_clocks[clk_peri] == hz / ((hz + 149999999u) / 150000000u));
@@ -62,6 +69,11 @@ int main(int argc, char **argv) {
   assert(test_clocks[clk_usb] == 48000000);
   assert(test_clocks[clk_adc] == 48000000);
   game_clock_report();
+#if GAME_DVI
+  registers.m[0].timing = 0x1306;
+  game_clock_init();
+  assert(registers.m[0].timing == 0x1306);
+#endif
 #if GAME_CLOCK_DIAGNOSTICS
   assert(!game_clock_check_psram());
   assert(psram_calls == 1);
@@ -83,18 +95,21 @@ with tempfile.TemporaryDirectory(prefix='gaming-clock-runtime-') as directory:
         target = path / header
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text('#include "stub.h"\n')
-    for custom, diagnostics in [(0, 0), (1, 0), (1, 1)]:
-        executable = path / f'clock-{custom}-{diagnostics}'
+    for custom, diagnostics, dvi in [(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1)]:
+        executable = path / f'clock-{custom}-{diagnostics}-{dvi}'
         subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
             '-fsanitize=address,undefined', '-I' + str(path), '-I' + str(root / 'include'),
             f'-DGAME_CLOCK_CUSTOM={custom}', f'-DGAME_CLOCK_DIAGNOSTICS={diagnostics}',
+            f'-DGAME_DVI={dvi}', '-DPICO_FLASH_SPI_CLKDIV=4',
             '-DGAME_CLOCK_MIN_MV=1250', '-DGAME_CLOCK_PROFILE_NAME="weact-test"',
             str(root / 'src/game_clock.c'), str(path / 'main.c'), '-o', str(executable)], check=True)
-        for hz in [150000000, 200000000, 250000000, 300000000]:
+        for hz in ([252000000, 300000000] if dvi else [150000000, 200000000, 250000000, 300000000]):
             result = subprocess.run([str(executable), str(hz)], capture_output=True, text=True, check=True)
             if custom:
                 assert f'sys_hz={hz}' in result.stdout
                 assert 'usb_hz=48000000 adc_hz=48000000' in result.stdout
+                if dvi:
+                    assert f'flash_div=4 flash_hz={hz//4} psram_div=4 psram_hz={hz//4}' in result.stdout
             else:
                 assert result.stdout == ''
 print('clock runtime regression: PASS (stock, normal profiles, diagnostics; ASan/UBSan)')

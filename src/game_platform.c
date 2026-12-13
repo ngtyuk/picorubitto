@@ -6,6 +6,9 @@
 #include "game_kana_font.h"
 #include "game_kanji_font.h"
 #include "game_ascii_font.h"
+#if GAME_DVI
+#include "game_dvi.h"
+#endif
 
 #include <limits.h>
 #include <math.h>
@@ -334,7 +337,7 @@ static uint16_t game_3d_depth_low_storage[GAME_3D_DEPTH_SRAM_PIXELS]
   __attribute__((aligned(4)));
 static uint16_t *game_3d_depth_psram;
 #endif
-#if !GAME_TFT_CORE1
+#if !GAME_TFT_CORE1 && !GAME_DVI
 static uint16_t game_3d_depth_storage[GAME_DISPLAY_WIDTH * GAME_DISPLAY_HEIGHT]
   __attribute__((aligned(4)));
 #endif
@@ -458,15 +461,19 @@ _Static_assert(sizeof(audio_dma_buffers[0]) == 2048, "I2S read ring must match o
 
 static bool platform_ready;
 static const char *platform_boot_error = "BOOT";
-static bool tft_ready;
+static bool tft_ready; /* The selected display backend is ready. */
 static bool sd_ready;
 static FATFS sd_fs;
+#if !GAME_DVI || GAME_DVI_MIRROR
 static int tft_dma_channel = -1;
-#if GAME_ENABLE_DIRTY_RECT || (!GAME_FRAMEBUFFER_IN_SRAM && !GAME_TFT_DMA_FROM_PSRAM)
+#if GAME_DVI_MIRROR
+static bool tft_mirror_busy;
+#elif GAME_ENABLE_DIRTY_RECT || (!GAME_FRAMEBUFFER_IN_SRAM && !GAME_TFT_DMA_FROM_PSRAM)
 #if GAME_TFT_PIPELINE
 static uint8_t tft_stripe[2][TFT_STRIPE_BYTES] __attribute__((aligned(4)));
 #else
 static uint8_t tft_stripe[TFT_STRIPE_BYTES] __attribute__((aligned(4)));
+#endif
 #endif
 #endif
 static repeating_timer_t sd_timer;
@@ -1338,6 +1345,7 @@ sd_timer_callback(repeating_timer_t *timer)
   return true;
 }
 
+#if !GAME_DVI || GAME_DVI_MIRROR
 static void
 tft_select(void)
 {
@@ -1462,9 +1470,71 @@ tft_init(void)
   sleep_ms(10);
 
   tft_dma_channel = dma_claim_unused_channel(false);
+#if GAME_DVI_MIRROR
+  if (tft_dma_channel < 0) {
+    printf("TFT: no DMA channel for mirror\n");
+    tft_ready = false;
+    return;
+  }
+#endif
   tft_ready = true;
   printf("TFT: ready, DMA channel=%d\n", tft_dma_channel);
 }
+
+#if GAME_DVI_MIRROR
+/* The previous snapshot cannot be reused until the next DVI present.
+ * Finish its transfer here even on a clean frame. The new snapshot may
+ * then be read concurrently by the DVI encoder and SPI0 DMA. */
+static void
+tft_mirror_submit(const void *snapshot)
+{
+  if (tft_mirror_busy) {
+#if GAME_ENABLE_PROFILING
+    uint32_t started = profile_now();
+#endif
+    dma_channel_wait_for_finish_blocking(tft_dma_channel);
+    tft_wait_for_idle();
+    tft_deselect();
+    while (spi_is_readable(TFT_SPI)) (void)spi_get_hw(TFT_SPI)->dr;
+    spi_get_hw(TFT_SPI)->icr = SPI_SSPICR_RORIC_BITS;
+    spi_set_format(TFT_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+    tft_mirror_busy = false;
+#if GAME_ENABLE_PROFILING
+    profile_present_dma_wait_us += profile_now() - started;
+#endif
+  }
+  if (!dirty_rect_count) return;
+
+  /* One contiguous band avoids a stripe copy and per-row DMA setup. */
+  uint16_t first = dirty_rects[0].y0, last = dirty_rects[0].y1;
+  for (size_t i = 1; i < dirty_rect_count; ++i) {
+    if (dirty_rects[i].y0 < first) first = dirty_rects[i].y0;
+    if (dirty_rects[i].y1 > last) last = dirty_rects[i].y1;
+  }
+  uint32_t pixels = (last - first + 1u) * GAME_DISPLAY_WIDTH;
+  const uint8_t *start = (const uint8_t *)snapshot + first * GAME_DISPLAY_WIDTH * 2u;
+  tft_set_window(0, first, GAME_DISPLAY_WIDTH - 1, last);
+  tft_select();
+  gpio_put(TFT_DC_PIN, 0);
+  uint8_t command = 0x2c;
+  spi_write_blocking(TFT_SPI, &command, 1);
+  gpio_put(TFT_DC_PIN, 1);
+  /* Native RGB565 halfwords go onto the wire high byte first. */
+  spi_set_format(TFT_SPI, 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+  dma_channel_config config = dma_channel_get_default_config(tft_dma_channel);
+  channel_config_set_transfer_data_size(&config, DMA_SIZE_16);
+  channel_config_set_dreq(&config, spi_get_dreq(TFT_SPI, true));
+  dma_channel_configure(tft_dma_channel, &config, &spi_get_hw(TFT_SPI)->dr,
+                        start, pixels, true);
+  tft_mirror_busy = true;
+#if GAME_ENABLE_PROFILING
+  profile_present_dma_submits++;
+  profile_dirty_rects = 1;
+  profile_dirty_bytes = pixels * 2u;
+#endif
+}
+#endif
+#endif
 
 static uint32_t input_poll_state(void);
 
@@ -1501,6 +1571,28 @@ input_init(void)
   }
 }
 
+#ifdef WAVESHARE_RP2350_PIZERO
+/* Probe only after a failed initialization, with the card still unmounted.
+ * The port waits for 0xff before CMD0, which masks a stuck-low DAT0. */
+static void
+sd_probe_idle(void)
+{
+  static const uint8_t cmd0[] = {0x40, 0, 0, 0, 0, 0x95};
+  uint8_t idle, selected, r1 = 0xff;
+  gpio_put(SD_CS_PIN, 1);
+  spi_read_blocking(SD_SPI, 0xff, &idle, 1);
+  gpio_put(SD_CS_PIN, 0);
+  spi_read_blocking(SD_SPI, 0xff, &selected, 1);
+  spi_write_blocking(SD_SPI, cmd0, sizeof cmd0);
+  for (unsigned i = 0; i < 10 && (r1 & 0x80); ++i)
+    spi_read_blocking(SD_SPI, 0xff, &r1, 1);
+  gpio_put(SD_CS_PIN, 1);
+  uint8_t discard;
+  spi_read_blocking(SD_SPI, 0xff, &discard, 1);
+  printf("SD: probe idle=%02x selected=%02x CMD0 R1=%02x\n", idle, selected, r1);
+}
+#endif
+
 static bool
 sd_init(void)
 {
@@ -1509,14 +1601,23 @@ sd_init(void)
 
   printf("SD: init SPI1 at 400 kHz SCK=GP%d MISO=GP%d MOSI=GP%d CS=GP%d\n",
          SD_SCK_PIN, SD_MISO_PIN, SD_MOSI_PIN, SD_CS_PIN);
-  spi_init(SD_SPI, 400 * 1000);
-  gpio_set_function(SD_SCK_PIN, GPIO_FUNC_SPI);
-  gpio_set_function(SD_MOSI_PIN, GPIO_FUNC_SPI);
-  gpio_set_function(SD_MISO_PIN, GPIO_FUNC_SPI);
-
+  /* Deselect before the SPI peripheral takes ownership of the clock. */
   gpio_init(SD_CS_PIN);
   gpio_put(SD_CS_PIN, 1);
   gpio_set_dir(SD_CS_PIN, GPIO_OUT);
+#ifdef WAVESHARE_RP2350_PIZERO
+  /* gpio_set_function leaves the reset pull-down intact. DAT0 must
+   * read high when the card releases DO during SPI negotiation. */
+  gpio_pull_up(SD_MISO_PIN);
+  gpio_pull_up(SD_MOSI_PIN);
+  gpio_pull_up(SD_CS_PIN);
+  gpio_pull_up(41); /* DAT1 */
+  gpio_pull_up(42); /* DAT2 */
+#endif
+  spi_init(SD_SPI, 400 * 1000);
+  gpio_set_function(SD_MOSI_PIN, GPIO_FUNC_SPI);
+  gpio_set_function(SD_MISO_PIN, GPIO_FUNC_SPI);
+  gpio_set_function(SD_SCK_PIN, GPIO_FUNC_SPI);
 
   if (FAT_set_spi_unit("RP2040_SPI1", SD_SCK_PIN, SD_MISO_PIN,
                        SD_MOSI_PIN, SD_CS_PIN) < 0) {
@@ -1524,8 +1625,26 @@ sd_init(void)
     return false;
   }
 
-  add_repeating_timer_ms(-1, sd_timer_callback, NULL, &sd_timer);
+  if (!add_repeating_timer_ms(-1, sd_timer_callback, NULL, &sd_timer)) {
+    printf("SD: cannot start FatFs timeout timer\n");
+    return false;
+  }
+#ifdef WAVESHARE_RP2350_PIZERO
+  sleep_ms(10);
+  printf("SD: idle CS=%u MISO=%u SPI=%lu Hz\n",
+         (unsigned)gpio_get(SD_CS_PIN), (unsigned)gpio_get(SD_MISO_PIN),
+         (unsigned long)spi_get_baudrate(SD_SPI));
+#endif
   status = disk_initialize(2);
+#ifdef WAVESHARE_RP2350_PIZERO
+  if (status & STA_NOINIT) {
+    printf("SD: first init status=0x%02x, retry at 100 kHz\n", status);
+    spi_set_baudrate(SD_SPI, 100000);
+    sleep_ms(20);
+    sd_probe_idle();
+    status = disk_initialize(2);
+  }
+#endif
   printf("SD: disk_initialize status=0x%02x\n", status);
   if (status & STA_NOINIT) {
     return false;
@@ -1835,10 +1954,10 @@ game_platform_boot(void)
   }
 #endif
 
-#if GAME_TFT_CORE1
+#if GAME_TFT_CORE1 || GAME_DVI
   game_3d_depth_buffer = (uint16_t *)media_alloc(GAME_3D_DEPTH_BUFFER_BYTES,
                                                  4u);
-#if GAME_3D_DEPTH_SRAM
+#if GAME_TFT_CORE1 && GAME_3D_DEPTH_SRAM
   game_3d_depth_psram = game_3d_depth_buffer;
   printf("3D: low depth SRAM reserved bytes=%u\n",
          (unsigned)sizeof(game_3d_depth_low_storage));
@@ -1879,13 +1998,31 @@ game_platform_boot(void)
 
   input_init();
   printf("INPUT: GP2..GP7, GP9, GP12, GP14, GP16 pull-ups enabled\n");
-  tft_init();
-  if (!game_display_boot()) {
-    printf("TFT: initial frame transfer failed\n");
+#if GAME_DVI
+  tft_ready = game_dvi_init();
+#if GAME_DVI_MIRROR
+  if (tft_ready) tft_init();
+  if (tft_ready) printf("DISPLAY: mirror DVI + ST7789V SPI0\n");
+#endif
+  if (tft_ready) tft_ready = game_display_boot() && game_dvi_wait_for_frame();
+  if (!tft_ready) {
+    printf("DISPLAY: startup failed, checking SD independently\n");
+    sd_init();
     return false;
   }
+#else
+  tft_init();
+  if (!game_display_boot()) {
+    printf("DISPLAY: initial frame transfer failed\n");
+    return false;
+  }
+#endif
   splash_started = time_us_32();
+#if GAME_DVI
+  printf("DVI: initial frame accepted by Core 1\n");
+#else
   printf("TFT: initial frame transferred\n");
+#endif
 
   audio_init();
   audio_boot_chime();
@@ -4503,7 +4640,7 @@ game_display_draw_texture(const game_texture_t *texture, int x, int y,
   return true;
 }
 
-#if GAME_ENABLE_DIRTY_RECT
+#if GAME_ENABLE_DIRTY_RECT && !GAME_DVI
 static void
 tft_transfer_pixels(const uint8_t *data, size_t bytes)
 {
@@ -5054,7 +5191,15 @@ game_display_present(void)
 #endif
   }
 #endif
-#if GAME_TFT_CORE1
+#if GAME_DVI
+  const void *snapshot = game_dvi_present(framebuffer);
+  if (!snapshot) return false;
+#if GAME_DVI_MIRROR
+  tft_mirror_submit(snapshot);
+#elif GAME_ENABLE_PROFILING
+  profile_dirty_bytes = GAME_FRAMEBUFFER_BYTES;
+#endif
+#elif GAME_TFT_CORE1
   if (!tft_core1_submit_frame()) {
     for (size_t index = 0; index < dirty_rect_count; index++) {
       tft_transfer_dirty_rect(&dirty_rects[index]);
@@ -6574,7 +6719,7 @@ game_display_boot(void)
   game_display_fill_rect(20, 20, 280, 200, GAME_SYSTEM_RUBY, 255);
   draw_boot_title();
   if (!game_display_present()) return false;
-  /* Leave the splash on the panel but start both game buffers black. A game
+  /* Leave the splash on screen but start the drawing buffers black. A game
    * may draw only part of its first frame without explicitly clearing it. */
 #if GAME_TFT_CORE1
   if (tft_core1_started) {
