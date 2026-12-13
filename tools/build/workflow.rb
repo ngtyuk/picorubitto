@@ -102,6 +102,8 @@ def engine_workflow(argv)
     clock_profile: 'stock',
     clock_diagnostics: false,
     display_output: 'tft',
+    usb_gamepad: false,
+    usb_pinout_dmdp: false,
     audio_output: 'pwm',
     audio_max_gain: 100,
     i2s_bclk: 26,
@@ -153,6 +155,12 @@ def engine_workflow(argv)
     opts.on('--display-output OUTPUT', %w[tft dvi mirror], 'tft (default), dvi or mirror (TFT + DVI, PiZero)') do |value|
       options[:display_output] = value
     end
+    opts.on('--usb-gamepad', 'enable PiZero J2 PIO-USB host gamepad input (requires 252/300 MHz)') do
+      options[:usb_gamepad] = true
+    end
+    opts.on('--usb-pinout-dmdp', 'use GP29=D+, GP28=D- polarity for PiZero PIO-USB') do
+      options[:usb_pinout_dmdp] = true
+    end
     opts.on('--tft-clock MHZ', Integer, 'set TFT SPI clock in MHz') { |value| options[:tft_clock_mhz] = value }
     opts.on('--tft-stripe-rows ROWS', Integer, 'set the SRAM TFT transfer stripe height') do |value|
       options[:tft_stripe_rows] = value
@@ -192,6 +200,15 @@ def engine_workflow(argv)
   mirror = options[:display_output] == 'mirror'
   if dvi && !(pizero && options[:firmware])
     fail_with("--display-output #{options[:display_output]} requires a PiZero firmware build")
+  end
+  if options[:usb_pinout_dmdp] && !options[:usb_gamepad]
+    fail_with('--usb-pinout-dmdp requires --usb-gamepad')
+  end
+  if options[:usb_gamepad]
+    fail_with('--usb-gamepad requires a PiZero firmware build') unless pizero && options[:firmware]
+    if !dvi && options[:clock_profile] != 'pizero-300'
+      fail_with('--usb-gamepad requires a 12 MHz-multiple clock (--display-output dvi/mirror or --clock-profile pizero-300)')
+    end
   end
   if options[:clock_diagnostics]
     fail_with('--clock-diagnostics requires an RP2350 firmware build') unless options[:firmware]
@@ -260,6 +277,8 @@ def engine_workflow(argv)
     firmware_suffix += '-vm-state-sram' if options[:vm_state] == 'sram'
     firmware_suffix += "-#{options[:clock_profile]}" unless options[:clock_profile] == 'stock'
     firmware_suffix += "-#{options[:display_output]}" if dvi
+    firmware_suffix += '-usb-gamepad' if options[:usb_gamepad]
+    firmware_suffix += '-dmdp' if options[:usb_pinout_dmdp]
     firmware_suffix += '-clock-check' if options[:clock_diagnostics]
     firmware_suffix += '-audio-i2s' if options[:audio_output] == 'i2s'
     firmware_suffix += '-battery-warning' if options[:battery_warning]
@@ -351,6 +370,8 @@ def engine_workflow(argv)
       "-DGAME_CLOCK_DIAGNOSTICS=#{options[:clock_diagnostics] ? 'ON' : 'OFF'}",
       "-DGAME_DVI=#{dvi ? 'ON' : 'OFF'}",
       "-DGAME_DVI_MIRROR=#{mirror ? 'ON' : 'OFF'}",
+      "-DGAME_USB_GAMEPAD=#{options[:usb_gamepad] ? 'ON' : 'OFF'}",
+      "-DGAME_USB_PINOUT_DMDP=#{options[:usb_pinout_dmdp] ? 'ON' : 'OFF'}",
       "-DGAME_BATTERY_WARNING=#{options[:battery_warning] ? 'ON' : 'OFF'}",
       "-DGAME_AUDIO_VOLUME_KNOB=#{options[:volume_knob] ? 'ON' : 'OFF'}",
       "-DGAME_AUDIO_MAX_GAIN=#{options[:audio_max_gain]}",
@@ -389,6 +410,7 @@ def engine_workflow(argv)
   puts "Method cache: #{options[:method_cache]} entries" if options[:firmware]
   puts "VM state: #{options[:vm_state]}" if options[:firmware]
   puts "Display output: #{options[:display_output]}" if options[:firmware]
+  puts "USB gamepad: #{options[:usb_gamepad] ? (options[:usb_pinout_dmdp] ? 'pio-usb (GP29=D+, GP28=D-)' : 'pio-usb (GP28=D+, GP29=D-)') : 'off'}" if options[:firmware]
   puts "Clock profile: #{dvi && options[:clock_profile] == 'stock' ? 'pizero-dvi' : options[:clock_profile]}" if options[:firmware]
   puts "Clock diagnostics: #{options[:clock_diagnostics] ? 'on' : 'off'}" if options[:firmware]
   puts "Firmware: #{File.join(firmware_dir, 'pico_ruby_gaming.uf2')}" if options[:firmware]

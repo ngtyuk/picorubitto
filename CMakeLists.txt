@@ -7,6 +7,8 @@ set(PICORUBY_ROOT "" CACHE PATH "PicoRuby checkout")
 set(PICORUBY_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/../mruby/pico-gaming" CACHE PATH "PicoRuby cross-build directory")
 option(GAME_DVI "Use the RP2350-PiZero mini HDMI port for DVI video" OFF)
 option(GAME_DVI_MIRROR "Mirror DVI frames to SPI0 ST7789V" OFF)
+option(GAME_USB_GAMEPAD "Use the RP2350-PiZero J2 PIO-USB port for USB gamepad input" OFF)
+option(GAME_USB_PINOUT_DMDP "Use GP29=D+, GP28=D- polarity for PiZero PIO-USB" OFF)
 unset(GAME_TFT_DMA_FROM_PSRAM CACHE)
 set(GAME_TFT_DMA_FROM_PSRAM OFF)
 unset(GAME_TFT_PIPELINE CACHE)
@@ -129,6 +131,19 @@ include("${PICO_SDK_PATH}/external/pico_sdk_import.cmake")
 project(pico_ruby_gaming C CXX ASM)
 
 include(cmake/clock_profile.cmake)
+if(GAME_USB_GAMEPAD)
+  if(NOT PICO_BOARD STREQUAL "waveshare_rp2350_pizero")
+    message(FATAL_ERROR "GAME_USB_GAMEPAD requires Waveshare RP2350-PiZero")
+  endif()
+  if(NOT GAME_DVI AND NOT GAME_CLOCK_PROFILE STREQUAL "pizero-300")
+    message(FATAL_ERROR "GAME_USB_GAMEPAD requires a 12 MHz-multiple clock (GAME_DVI 252 MHz or GAME_CLOCK_PROFILE=pizero-300)")
+  endif()
+  set(PICO_PIO_USB_PATH "${CMAKE_CURRENT_LIST_DIR}/deps/pico-pio-usb"
+    CACHE PATH "Pinned Pico-PIO-USB checkout")
+  if(NOT EXISTS "${PICO_PIO_USB_PATH}/src/pio_usb.c")
+    message(FATAL_ERROR "Missing Pico-PIO-USB. Run ruby tools/build/workflow.rb setup")
+  endif()
+endif()
 pico_sdk_init()
 
 set(FAT_ROOT "${CMAKE_CURRENT_LIST_DIR}/deps/picoruby-fatfs/mrbgems/picoruby-filesystem-fat"
@@ -183,6 +198,8 @@ endif()
 target_compile_definitions(pico_ruby_gaming PRIVATE
   GAME_DVI=$<BOOL:${GAME_DVI}>
   GAME_DVI_MIRROR=$<BOOL:${GAME_DVI_MIRROR}>
+  GAME_USB_GAMEPAD=$<BOOL:${GAME_USB_GAMEPAD}>
+  GAME_USB_PINOUT_DMDP=$<BOOL:${GAME_USB_PINOUT_DMDP}>
   GAME_BATTERY_WARNING=$<BOOL:${GAME_BATTERY_WARNING}>
   GAME_AUDIO_VOLUME_KNOB=$<BOOL:${GAME_AUDIO_VOLUME_KNOB}>
   GAME_AUDIO_MAX_GAIN=${GAME_AUDIO_MAX_GAIN}
@@ -329,6 +346,29 @@ if(GAME_DVI)
   include(cmake/picodvi.cmake)
   target_sources(pico_ruby_gaming PRIVATE src/game_dvi.c)
   target_link_libraries(pico_ruby_gaming PRIVATE game_picodvi pico_multicore)
+endif()
+
+if(GAME_USB_GAMEPAD)
+  if(NOT TARGET tinyusb_pico_pio_usb)
+    message(FATAL_ERROR "tinyusb_pico_pio_usb target was not created; check PICO_PIO_USB_PATH")
+  endif()
+  target_include_directories(pico_ruby_gaming BEFORE PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/include/usb_host"
+  )
+  target_sources(pico_ruby_gaming PRIVATE src/game_usb_input.c)
+  target_compile_definitions(pico_ruby_gaming PRIVATE
+    PICO_STDIO_USB_ENABLE_TINYUSB_INIT=0
+    PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=1
+    PICO_PIO_USE_GPIO_BASE=1
+  )
+  target_link_libraries(pico_ruby_gaming PRIVATE
+    tinyusb_host
+    tinyusb_pico_pio_usb
+    hardware_pio
+  )
+  if(COMMAND suppress_tinyusb_warnings)
+    suppress_tinyusb_warnings()
+  endif()
 endif()
 
 target_link_libraries(pico_ruby_gaming PRIVATE

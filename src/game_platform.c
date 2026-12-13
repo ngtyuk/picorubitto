@@ -2,6 +2,7 @@
 #include "game_clock.h"
 #include "game_audio_dial.h"
 #include "game_boot_chime.h"
+#include "game_usb_input.h"
 #include "game_system_palette.h"
 #include "game_kana_font.h"
 #include "game_kanji_font.h"
@@ -2034,9 +2035,17 @@ game_platform_boot(void)
     return false;
   }
 
+  game_usb_input_init();
+
   uint32_t splash_remaining = game_boot_screen_remaining_ms(
     (uint32_t)(time_us_32() - splash_started));
-  if (splash_remaining > 0) sleep_ms(splash_remaining);
+  if (splash_remaining > 0) {
+    absolute_time_t until = make_timeout_time_ms(splash_remaining);
+    while (absolute_time_diff_us(get_absolute_time(), until) > 0) {
+      game_usb_input_poll();
+      tight_loop_contents();
+    }
+  }
 
 #if GAME_ENABLE_PROFILING
   /* Do not include the boot splash and SD/asset setup in the first report. */
@@ -2087,9 +2096,11 @@ game_input_state(void)
 void
 game_input_begin_frame(void)
 {
+  game_usb_input_poll();
   if (!input_timer_ready) { game_audio_dial_poll(); game_battery_poll(); }
   input_previous_state = input_frame_state;
-  input_frame_state = input_timer_ready ? input_stable : input_poll_state();
+  uint32_t gpio_state = input_timer_ready ? input_stable : input_poll_state();
+  input_frame_state = gpio_state | game_usb_input_state();
 }
 
 bool
@@ -6761,6 +6772,7 @@ game_frame_tick(uint32_t fps)
   }
 
   while (absolute_time_diff_us(now, frame_deadline) > 0) {
+    game_usb_input_poll();
     tight_loop_contents();
     now = get_absolute_time();
   }

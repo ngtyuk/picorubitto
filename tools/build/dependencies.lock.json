@@ -41,5 +41,12 @@
     "path": "deps/picoruby-fatfs",
     "revision": "2eb44257faa86980ee12f40e77573779310433b9",
     "sparse": ["mrbgems/picoruby-filesystem-fat"]
+  },
+  "pico-pio-usb": {
+    "version": "0.7.3",
+    "url": "https://github.com/sekigon-gonnoc/Pico-PIO-USB.git",
+    "path": "deps/pico-pio-usb",
+    "ref": "0.7.3",
+    "revision": "b186e36bea0f3bcc2ee94ca1fa81e7f71281443a"
   }
 }

@@ -58,6 +58,17 @@ PicoDVIのDMA割り込みと走査線生成は `-O3` でビルドし、通常経
 PiZeroの内蔵SDはCSを先にHIGHにし、CMDとDAT0〜3をプルアップします。FatFsの
 初期化が未完了の場合だけ100kHzでCMD0の応答を調べ、再試行します。
 
+### PiZeroのPIO-USBホスト入力
+
+`--usb-gamepad` を指定したPiZeroビルドは、`deps/pico-pio-usb`（Pico-PIO-USB 0.7.3）と
+TinyUSBホストをリンクし、`include/usb_host/tusb_config.h` を使ってRHPORT 0（J4ネイティブUSB、
+USB CDC stdio）とRHPORT 1（J2 PIO-USB、ホスト）を共存させます。`PICO_STDIO_USB_ENABLE_TINYUSB_INIT=0`
+を指定し、`main`先頭で `tud_init(0)` を呼んでから `stdio_init_all()` を開始し、
+DVI（PIO1）・I2S（PIO0）・SDの初期化後に `src/game_usb_input.c` がPIO2（SM 0〜2）、
+未使用DMA 1本、専用ハードウェアアラーム（優先度 `0x40`）で `tuh_init(1)` を開始します。
+Core 1はDVIに占有されるため、1ms SOFタイマーと `tuh_task()` はCore 0上で実行し、
+`game_input_begin_frame()` で既存GPIO入力とUSB入力を論理ORで合成します。
+
 ## 実機のクロックプロファイル
 
 `cmake/clock_profile.cmake`は`pico_sdk_init()`より前に起動クロック・電圧下限・Flash分周・

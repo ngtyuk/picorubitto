@@ -10,6 +10,7 @@
 #include "game_vm.h"
 #include "game_platform.h"
 #include "game_clock.h"
+#include "game_usb_input.h"
 #include "version.h"
 
 /* The Prism compiler owns this bridge pointer in PicoRuby 4.x. */
@@ -33,6 +34,7 @@ fatal_error(const char *title, const char *detail)
   printf("GAME ERROR: %s: %s\n", title, detail);
   game_display_error(title, detail);
   while (true) {
+    game_usb_input_poll();
     tight_loop_contents();
   }
 }
@@ -45,6 +47,7 @@ main(void)
   int result = 0;
 
   game_clock_init();
+  game_usb_input_pre_stdio_init();
   stdio_init_all();
   /* Give a USB CDC serial monitor time to open before the boot log. */
   sleep_ms(2000);
@@ -95,6 +98,7 @@ main(void)
   global_mrb = NULL;
   printf("Game exited (%d)\n", result);
   while (true) {
+    game_usb_input_poll();
     tight_loop_contents();
   }
 }

@@ -47,9 +47,32 @@ CS1はGP47だけを使用する。容量検出後、ブート時に8MiB以上あ
 | 4. USB入力と公開判定 | PIO-USBホストでHIDゲームパッドの入力を既存のボタン状態へ割り当てる | 抜き差し、長押しと同時押し、DVI・I2S・SDとの同時動作を再現し、対応機器と設定を文書化 |
 
 段階1を完了し、段階2・3は下記の実機検証で既存ゲームの動作とSDセーブデータの
-読み込みまで確認した。次は252MHz／300MHzでの連続運転を記録し、段階4のUSB入力を評価する。
+読み込みまで確認した。段階4の第1段として、J2（GP28/29）のPIO-USBホストで
+Nintendo Switch Proコントローラー（有線、`0x057E:0x2009`）の入力を既存の10ボタンへ
+統合する試験ビルドを追加した（実機確認待ち）。次は実機で列挙・ボタン応答・
+252MHz／300MHzでのDVI・I2S・SD同時動作を確認し、続けて純正Xboxコントローラー等へ拡張する。
 SPIのSD読み込みがゲームのボトルネックと計測された場合は、
 段階2の結果を基準に4-bit SDIOを別途評価する。
+
+### PIO-USBホスト入力（段階4・第1段）
+
+`--usb-gamepad` を指定すると、RP2350の未使用ブロックであるPIO2（SM 0〜2・Single PIO構成）、
+未使用DMA 1チャネル、専用ハードウェアアラーム（1ms SOFタイマー、I2S `DMA_IRQ_0`より高優先度）を使い、
+Core 0上でTinyUSBホスト（RHPORT 1）を動かす。J4のネイティブUSB（RHPORT 0）は
+従来どおりUSB CDCシリアルログとして共存する。
+
+- 必須クロック：PIO-USBは12MHzの整数倍（96MHz以上）を要するため、`--display-output dvi`／`mirror`（252MHz）または `--clock-profile pizero-300`（300MHz）と組み合わせてビルドする（TFT単独150MHzはビルド時に拒否する）。
+- 既定ピン極性：`GP28=D+`、`GP29=D-`（`PIO_USB_PINOUT_DPDM`）。基板リビジョン等で逆極性が必要な場合は `--usb-pinout-dmdp`（`GP29=D+`、`GP28=D-`）で切り替えられる。
+- GPIOボタンとの併用：`Game::Input` の各フレーム状態は既存のGPIOボタン状態とUSB入力状態の論理ORで合成する。USB切断時はUSB側の入力ビットを即時クリアする。
+- 対応機器（第1段）：Nintendo Switch Proコントローラー有線接続（`0x057E:0x2009`）。接続時にUSBハンドシェイク（`0x80 0x02`→`0x80 0x04`）と標準フルレポート（`0x30`）・Player 1 LED点灯を自動送信する。A/Bは印字どおり（A→A、B→B）、十字キーまたは左スティック→上下左右、L/ZL→L、R/ZR→R、`+`→START、`-`→SELECTへ割り当てる。
+
+```sh
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero \
+  --display-output dvi --audio-output i2s --usb-gamepad
+```
+
+UF2は `build/firmware-release-waveshare-rp2350-pizero-dvi-usb-gamepad-audio-i2s/pico_ruby_gaming.uf2` に出る（`--display-output mirror` や `--clock-profile pizero-300` とも組み合わせ可能）。
+起動後、J4のUSB CDCログで `USB: PIO-USB host ready PIO2 ...`、J2接続時の `USB: device mounted ...`・`USB: Nintendo Switch Pro Controller detected`・`USB: Switch Pro input active` およびコントローラーのPlayer 1 LED点灯を確認し、統合テストROMの `BUTTONS` で全10ボタン・同時押し・抜き差しを検証する。
 
 ### DVIの実装構成
 
