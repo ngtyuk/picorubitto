@@ -29,6 +29,7 @@
       this.canvas = this.$('canvas');
       this.preview = this.$('preview');
       this.installEvents();
+      this.setColor(this.color);
       this.load(null);
     }
 
@@ -94,10 +95,37 @@
       this.publish();
     }
 
-    setColor(color) {
-      this.color = color;
-      this.$('color').value = color;
+    setColor(value, fromHexInput = false) {
+      const hex = this.$('color-hex');
+      const rgb = value.trim();
+      const converted = window.StudioRGB565.fromHex(rgb);
+      hex.setAttribute('aria-invalid', String(!converted));
+      this.$('rgb565').value = converted || '';
+      this.$('copy-rgb565').disabled = !converted;
+      this.$('color-status').textContent = converted ? '' : t('RGBは6桁の16進数で入力してください。', 'Enter a six-digit RGB hex code.');
+      if (!converted) return;
+
+      this.color = '#' + rgb.replace(/^#/, '').toLowerCase();
+      this.$('color').value = this.color;
+      if (!fromHexInput) hex.value = this.color;
       this.publish();
+    }
+
+    async copyColor() {
+      const result = this.$('rgb565');
+      const value = result.value;
+      if (!value) return;
+
+      const status = this.$('color-status');
+      try {
+        await navigator.clipboard.writeText(value);
+        if (result.value === value) status.textContent = t('コピーしました。', 'Copied.');
+      } catch (_) {
+        if (result.value !== value) return;
+        result.focus();
+        result.select();
+        status.textContent = t('値を選択しました。コピーしてお使いください。', 'Value selected. Copy it to use it.');
+      }
     }
 
     publish() {
@@ -150,6 +178,8 @@
     rgbaColor() { return (parseInt(this.color.slice(1), 16) * 256 + 255) >>> 0; }
 
     installEvents() {
+      this.$('color').addEventListener('input', (event) => this.setColor(event.target.value));
+      this.$('color-hex').addEventListener('input', (event) => this.setColor(event.target.value, true));
       this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
       this.canvas.addEventListener('pointerdown', (event) => {
         if (this.pointer || (event.button !== 0 && event.button !== 2)) return;

@@ -41,14 +41,33 @@ class PixelEditorComponent < GamingComponent
     tag(:div, id: 'pixel-palette', class: 'pixel-palette', role: 'group', 'aria-label' => translate_ui('色', 'Color')) do
       tag(:label, class: 'pixel-color-label') do
         tag(:span) { translate_ui('色', 'Color') }
-        tag(:input, id: 'pixel-color', type: 'color', value: '#cd654e', 'aria-label' => translate_ui('描画色', 'Drawing color'),
-           oninput: ->(event) { bridge.setColor(event.target[:value].to_s) })
+        tag(:input, id: 'pixel-color', type: 'color', value: '#cd654e', 'aria-label' => translate_ui('描画色', 'Drawing color'))
       end
       PALETTE.each do |color|
         tag(:button, class: 'pixel-swatch', type: 'button', style: "--swatch: #{color}", 'data-color' => color,
            'aria-label' => color, 'aria-pressed' => (state[:ui]['color'] == color).to_s,
            onclick: -> { bridge.setColor(color) })
       end
+    end
+  end
+
+  def color_converter
+    tag(:div, class: 'pixel-color-converter', role: 'group', 'aria-label' => translate_ui('色変換', 'Color converter')) do
+      tag(:div, class: 'pixel-color-fields') do
+        tag(:label) do
+          tag(:span) { 'RGB' }
+          tag(:input, id: 'pixel-color-hex', type: 'text', maxlength: '7', spellcheck: 'false',
+             autocomplete: 'off', 'aria-describedby' => 'pixel-color-status')
+        end
+        tag(:label) do
+          tag(:span) { 'RGB565' }
+          tag(:input, id: 'pixel-rgb565', type: 'text', readonly: true)
+        end
+        tag(:button, id: 'pixel-copy-rgb565', class: 'button button-quiet', type: 'button',
+           onclick: -> { bridge.copyColor }) { translate_ui('コピー', 'Copy') }
+      end
+      tag(:p, id: 'pixel-color-status', class: 'hint', role: 'status')
+      tag(:p, class: 'hint') { translate_ui('スプライトでは 0xF81F が透明色として扱われます。', 'Sprites treat 0xF81F as transparent.') }
     end
   end
 
@@ -114,6 +133,7 @@ class PixelEditorComponent < GamingComponent
           tag(:section, { "aria-label" => translate_ui('描画', 'Drawing') }) do
             tools
             palette
+            color_converter
             tag(:div, { "class" => "pixel-drawing" }) do
               tag(:canvas, { "id" => "pixel-canvas", "width" => "384", "height" => "384", "tabindex" => "0", "role" => "img", "aria-label" => translate_ui('ドット絵。矢印キーで移動、Spaceで描画', 'Pixel art. Use arrow keys to move and Space to draw') })
             end
