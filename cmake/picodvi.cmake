@@ -35,6 +35,10 @@ target_sources(game_picodvi INTERFACE
 )
 target_include_directories(game_picodvi INTERFACE "${_libdvi}")
 target_compile_definitions(game_picodvi INTERFACE DVI_N_TMDS_BUFFERS=0)
+# At -Os GCC outlines the queue and DMA helpers into XIP flash. An XIP
+# cache miss during the scanline IRQ can miss the next DMA control block.
+set_source_files_properties("${_libdvi}/dvi.c" src/game_dvi.c
+  PROPERTIES COMPILE_OPTIONS "-O3;-fomit-frame-pointer")
 target_link_libraries(game_picodvi INTERFACE hardware_dma hardware_interp hardware_pio hardware_pwm pico_util)
 pico_generate_pio_header(game_picodvi "${_pio_copy}")
 pico_generate_pio_header(game_picodvi "${_libdvi}/tmds_encode_1bpp.pio")

@@ -137,6 +137,8 @@ USB CDCで8MiBのPSRAM検出、`CLOCK TEST: PASS`、TFTの初回転送、内蔵S
 mini HDMIでは[DVI検証用UF2とROM](rp2350-pizero.md#dvi検証用uf2とrom)を組み合わせ、
 映像の色・枠・1ピクセルパターン・動きを確認します。検証版は定格TFT版とはCPUクロックが
 異なるため、DVI版のUSBログでもPSRAM全域検査と内蔵SDの起動を確認してください。
+`python3 tests/native/pizero_sd_test.py` はSPIとFatFsの応答を模擬し、タイマーの確保失敗、
+初回成功、低速再試行での成功、応答がない場合の打ち切りを検査します。
 
 ### WeActクロック候補の評価
 

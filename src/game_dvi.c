@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <hardware/clocks.h>
+#include <hardware/dma.h>
 #include <hardware/irq.h>
 #include <hardware/pio.h>
 #include <hardware/sync.h>
@@ -36,6 +37,32 @@ static uint32_t tmds_lines[TMDS_BUFFER_COUNT][N_TMDS_LANES * TMDS_WORDS_PER_LANE
 static uint32_t pending;
 static uint32_t started;
 static uint32_t back = 1;
+static uint32_t encoded_frames;
+static uint32_t active_rows;
+
+/* Called from the DMA IRQ for the final repeat of each active source row. */
+static void __not_in_flash_func(count_active_row)(void)
+{
+  static uint32_t rows;
+  __atomic_store_n(&active_rows, ++rows, __ATOMIC_RELAXED);
+}
+
+static void report_scanout(void)
+{
+  printf("DVI: frames=%lu active_rows=%lu pio_ctrl=%08lx fdebug=%08lx "
+         "fifo=%08lx dma_irq1=%08lx\n",
+         (unsigned long)__atomic_load_n(&encoded_frames, __ATOMIC_RELAXED),
+         (unsigned long)__atomic_load_n(&active_rows, __ATOMIC_RELAXED),
+         (unsigned long)pio1->ctrl, (unsigned long)pio1->fdebug,
+         (unsigned long)pio1->flevel, (unsigned long)dma_hw->ints1);
+  for (uint i = 0; i < N_TMDS_LANES; ++i) {
+    uint ch = dvi.dma_cfg[i].chan_data;
+    printf("DVI: lane=%u dma=%u ctrl=%08lx remaining=%lu reload=%lu\n",
+           i, ch, (unsigned long)dma_hw->ch[ch].ctrl_trig,
+           (unsigned long)dma_hw->ch[ch].transfer_count,
+           (unsigned long)dma_debug_hw->ch[ch].dbg_tcr);
+  }
+}
 
 static void __not_in_flash_func(encode_scanline)(const uint32_t *pixels)
 {
@@ -56,15 +83,18 @@ static void __not_in_flash_func(dvi_core1)(void)
 {
   uint32_t front = 0;
   dvi_register_irqs_this_core(&dvi, DMA_IRQ_1);
-  /* Pre-encode a blank first row. The DMA starts in vertical blanking and
-   * the worker queues the remaining rows while the display synchronises. */
-  encode_scanline(scanout[front][0]);
+  for (uint row = 0; row < TMDS_BUFFER_COUNT; ++row)
+    encode_scanline(scanout[front][row]);
   dvi_start(&dvi);
   __atomic_store_n(&started, 1, __ATOMIC_RELEASE);
-  for (uint row = 1;; row = (row + 1) % GAME_DISPLAY_HEIGHT) {
-    if (row == 0 && __atomic_load_n(&pending, __ATOMIC_ACQUIRE)) {
-      front ^= 1;
-      __atomic_store_n(&pending, 0, __ATOMIC_RELEASE);
+  uint32_t frames = 0;
+  for (uint row = TMDS_BUFFER_COUNT;; row = (row + 1) % GAME_DISPLAY_HEIGHT) {
+    if (row == 0) {
+      __atomic_store_n(&encoded_frames, ++frames, __ATOMIC_RELAXED);
+      if (__atomic_load_n(&pending, __ATOMIC_ACQUIRE)) {
+        front ^= 1;
+        __atomic_store_n(&pending, 0, __ATOMIC_RELEASE);
+      }
     }
     encode_scanline(scanout[front][row]);
   }
@@ -89,6 +119,7 @@ bool game_dvi_init(void)
     return false;
   }
   dvi_init(&dvi, next_striped_spin_lock_num(), next_striped_spin_lock_num());
+  dvi.scanline_callback = count_active_row;
   for (uint i = 0; i < TMDS_BUFFER_COUNT; i++) {
     uint32_t *line = tmds_lines[i];
     queue_add_blocking_u32(&dvi.q_tmds_free, &line);
@@ -98,6 +129,7 @@ bool game_dvi_init(void)
   while (!__atomic_load_n(&started, __ATOMIC_ACQUIRE)) {
     if (time_us_32() - began >= FRAME_TIMEOUT_US) {
       printf("DVI: scanout startup timed out\n");
+      report_scanout();
       return false;
     }
     tight_loop_contents();
@@ -106,16 +138,23 @@ bool game_dvi_init(void)
   return true;
 }
 
-bool game_dvi_present(const uint8_t *rgb565_be)
+bool game_dvi_wait_for_frame(void)
 {
   uint32_t began = time_us_32();
   while (__atomic_load_n(&pending, __ATOMIC_ACQUIRE)) {
     if (time_us_32() - began >= FRAME_TIMEOUT_US) {
       printf("DVI: frame handoff timed out\n");
+      report_scanout();
       return false;
     }
     tight_loop_contents();
   }
+  return true;
+}
+
+bool game_dvi_present(const uint8_t *rgb565_be)
+{
+  if (!game_dvi_wait_for_frame()) return false;
 
   /* RGB565 in the engine is high byte first. PicoDVI consumes two
    * little-endian pixels per word in the same left-to-right order. */

@@ -44,6 +44,14 @@ RGB565フレームバッファ2面とTMDS走査線5本はSRAMです。 `present`
 映像用のTMDSエンコードループ48バイトは内蔵SRAMのscratch Xへ置きます。この構成の
 Core 1スタックは3.75KiBです。標準TFT版はCore 1の4KiBを使います。
 
+PiZeroのDVI版はPSRAM検出後にFlashの分周を確認し、4未満なら4へ引き上げます。
+PicoDVIのDMA割り込みと走査線生成は `-O3` でビルドし、通常経路でキューとDMAの
+補助関数をFlashから呼び出すのを避けます。起動時は走査線5本を先に用意し、Core 1が
+起動画面を受理するまで最大100ms待ちます。失敗してもSD初期化の結果をログに残します。
+
+PiZeroの内蔵SDはCSを先にHIGHにし、CMDとDAT0〜3をプルアップします。FatFsの
+初期化が未完了の場合だけ100kHzでCMD0の応答を調べ、再試行します。
+
 ## 実機のクロックプロファイル
 
 `cmake/clock_profile.cmake`は`pico_sdk_init()`より前に起動クロック・電圧下限・Flash分周・

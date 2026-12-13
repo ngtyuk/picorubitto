@@ -1508,6 +1508,28 @@ input_init(void)
   }
 }
 
+#ifdef WAVESHARE_RP2350_PIZERO
+/* Probe only after a failed initialization, with the card still unmounted.
+ * The port waits for 0xff before CMD0, which masks a stuck-low DAT0. */
+static void
+sd_probe_idle(void)
+{
+  static const uint8_t cmd0[] = {0x40, 0, 0, 0, 0, 0x95};
+  uint8_t idle, selected, r1 = 0xff;
+  gpio_put(SD_CS_PIN, 1);
+  spi_read_blocking(SD_SPI, 0xff, &idle, 1);
+  gpio_put(SD_CS_PIN, 0);
+  spi_read_blocking(SD_SPI, 0xff, &selected, 1);
+  spi_write_blocking(SD_SPI, cmd0, sizeof cmd0);
+  for (unsigned i = 0; i < 10 && (r1 & 0x80); ++i)
+    spi_read_blocking(SD_SPI, 0xff, &r1, 1);
+  gpio_put(SD_CS_PIN, 1);
+  uint8_t discard;
+  spi_read_blocking(SD_SPI, 0xff, &discard, 1);
+  printf("SD: probe idle=%02x selected=%02x CMD0 R1=%02x\n", idle, selected, r1);
+}
+#endif
+
 static bool
 sd_init(void)
 {
@@ -1516,14 +1538,23 @@ sd_init(void)
 
   printf("SD: init SPI1 at 400 kHz SCK=GP%d MISO=GP%d MOSI=GP%d CS=GP%d\n",
          SD_SCK_PIN, SD_MISO_PIN, SD_MOSI_PIN, SD_CS_PIN);
-  spi_init(SD_SPI, 400 * 1000);
-  gpio_set_function(SD_SCK_PIN, GPIO_FUNC_SPI);
-  gpio_set_function(SD_MOSI_PIN, GPIO_FUNC_SPI);
-  gpio_set_function(SD_MISO_PIN, GPIO_FUNC_SPI);
-
+  /* Deselect before the SPI peripheral takes ownership of the clock. */
   gpio_init(SD_CS_PIN);
   gpio_put(SD_CS_PIN, 1);
   gpio_set_dir(SD_CS_PIN, GPIO_OUT);
+#ifdef WAVESHARE_RP2350_PIZERO
+  /* gpio_set_function leaves the reset pull-down intact. DAT0 must
+   * read high when the card releases DO during SPI negotiation. */
+  gpio_pull_up(SD_MISO_PIN);
+  gpio_pull_up(SD_MOSI_PIN);
+  gpio_pull_up(SD_CS_PIN);
+  gpio_pull_up(41); /* DAT1 */
+  gpio_pull_up(42); /* DAT2 */
+#endif
+  spi_init(SD_SPI, 400 * 1000);
+  gpio_set_function(SD_MOSI_PIN, GPIO_FUNC_SPI);
+  gpio_set_function(SD_MISO_PIN, GPIO_FUNC_SPI);
+  gpio_set_function(SD_SCK_PIN, GPIO_FUNC_SPI);
 
   if (FAT_set_spi_unit("RP2040_SPI1", SD_SCK_PIN, SD_MISO_PIN,
                        SD_MOSI_PIN, SD_CS_PIN) < 0) {
@@ -1531,8 +1562,26 @@ sd_init(void)
     return false;
   }
 
-  add_repeating_timer_ms(-1, sd_timer_callback, NULL, &sd_timer);
+  if (!add_repeating_timer_ms(-1, sd_timer_callback, NULL, &sd_timer)) {
+    printf("SD: cannot start FatFs timeout timer\n");
+    return false;
+  }
+#ifdef WAVESHARE_RP2350_PIZERO
+  sleep_ms(10);
+  printf("SD: idle CS=%u MISO=%u SPI=%lu Hz\n",
+         (unsigned)gpio_get(SD_CS_PIN), (unsigned)gpio_get(SD_MISO_PIN),
+         (unsigned long)spi_get_baudrate(SD_SPI));
+#endif
   status = disk_initialize(2);
+#ifdef WAVESHARE_RP2350_PIZERO
+  if (status & STA_NOINIT) {
+    printf("SD: first init status=0x%02x, retry at 100 kHz\n", status);
+    spi_set_baudrate(SD_SPI, 100000);
+    sleep_ms(20);
+    sd_probe_idle();
+    status = disk_initialize(2);
+  }
+#endif
   printf("SD: disk_initialize status=0x%02x\n", status);
   if (status & STA_NOINIT) {
     return false;
@@ -1888,16 +1937,22 @@ game_platform_boot(void)
   printf("INPUT: GP2..GP7, GP9, GP12, GP14, GP16 pull-ups enabled\n");
 #if GAME_DVI
   tft_ready = game_dvi_init();
+  if (tft_ready) tft_ready = game_display_boot() && game_dvi_wait_for_frame();
+  if (!tft_ready) {
+    printf("DISPLAY: DVI startup failed, checking SD independently\n");
+    sd_init();
+    return false;
+  }
 #else
   tft_init();
-#endif
   if (!game_display_boot()) {
     printf("DISPLAY: initial frame transfer failed\n");
     return false;
   }
+#endif
   splash_started = time_us_32();
 #if GAME_DVI
-  printf("DVI: initial frame submitted\n");
+  printf("DVI: initial frame accepted by Core 1\n");
 #else
   printf("TFT: initial frame transferred\n");
 #endif
