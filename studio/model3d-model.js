@@ -255,6 +255,63 @@
     return { vertices, triangles, edges };
   }
 
+  function makeRubyMesh() {
+    // Classic faceted Ruby gem cut: hexagonal table, sloped crown, pointed pavilion.
+    const sides = 6;
+    const topR = 0.56;
+    const midR = 0.96;
+    const topY = 0.52;
+    const midY = 0.16;
+    const botY = -0.86;
+    const vertices = [];
+
+    // 0..5: top table ring, 6..11: girdle ring, 12: bottom culet
+    for (let i = 0; i < sides; i += 1) {
+      const a = (i / sides) * Math.PI * 2;
+      vertices.push([round3(Math.cos(a) * topR), topY, round3(Math.sin(a) * topR)]);
+    }
+    for (let i = 0; i < sides; i += 1) {
+      const a = (i / sides) * Math.PI * 2;
+      vertices.push([round3(Math.cos(a) * midR), midY, round3(Math.sin(a) * midR)]);
+    }
+    vertices.push([0, botY, 0]);
+    const bot = sides * 2;
+
+    const triangles = [];
+    const addTri = (a, b, c, normal, color) => {
+      const [i0, i1, i2] = orientTri(vertices, a, b, c, normal);
+      triangles.push({ a: i0, b: i1, c: i2, color });
+    };
+
+    // Flat top table (fan from vertex 0)
+    for (let i = 1; i < sides - 1; i += 1) {
+      addTri(0, i, i + 1, [0, 1, 0], '#f06c7a');
+    }
+
+    const crownColors = ['#e03546', '#f25c6b', '#cc2436', '#e03546', '#f25c6b', '#cc2436'];
+    const pavilionColors = ['#b51d2e', '#941625', '#c82638', '#b51d2e', '#941625', '#c82638'];
+    const edges = [];
+
+    for (let i = 0; i < sides; i += 1) {
+      const next = (i + 1) % sides;
+      const midA = ((i + 0.5) / sides) * Math.PI * 2;
+      const nx = Math.cos(midA);
+      const nz = Math.sin(midA);
+
+      // Crown quad (two triangles)
+      addTri(i, next, sides + next, [nx, 0.7, nz], crownColors[i]);
+      addTri(i, sides + next, sides + i, [nx, 0.7, nz], crownColors[i]);
+
+      // Pavilion triangle converging to bottom tip
+      addTri(sides + i, sides + next, bot, [nx, -0.5, nz], pavilionColors[i]);
+
+      // Crisp gem cut edges
+      edges.push([i, next], [sides + i, sides + next], [i, sides + i], [sides + i, bot]);
+    }
+
+    return { vertices, triangles, edges };
+  }
+
   const PRESETS = Object.freeze([
     {
       id: 'cube', ja: '立方体', en: 'Cube', name: 'cube', edgeColor: '#493b32',
@@ -265,8 +322,8 @@
       build: () => buildShapeMesh('pyramid', { w: 1.5, h: 1.4, d: 1.5, color: '#efc28f' })
     },
     {
-      id: 'gem', ja: '宝石', en: 'Gem', name: 'gem', edgeColor: '#fffaf0',
-      build: () => buildShapeMesh('octahedron', { w: 1.2, h: 1.8, d: 1.2, color: '#76a9b8', faceColors: { 0: '#c0d9db', 4: '#315c78', 5: '#315c78' } })
+      id: 'ruby', ja: 'Ruby', en: 'Ruby', name: 'ruby', edgeColor: '#ffd6dc',
+      build: makeRubyMesh
     },
     {
       id: 'ship', ja: '宇宙船', en: 'Starship', name: 'ship', edgeColor: '#315c78',

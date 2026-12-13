@@ -11,7 +11,7 @@ class Model3DEditorComponent < GamingComponent
   PRESETS = [
     ['cube',    '立方体', 'Cube'],
     ['pyramid', '四角錐', 'Pyramid'],
-    ['gem',     '宝石',   'Gem'],
+    ['ruby',    'Ruby',   'Ruby'],
     ['ship',    '宇宙船', 'Starship'],
     ['house',   '家',     'House'],
     ['empty',   '空(3頂点)', 'Blank']
