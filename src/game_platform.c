@@ -2096,7 +2096,7 @@ game_input_state(void)
 void
 game_input_begin_frame(void)
 {
-  game_usb_input_poll();
+  game_usb_input_poll_now();
   if (!input_timer_ready) { game_audio_dial_poll(); game_battery_poll(); }
   input_previous_state = input_frame_state;
   uint32_t gpio_state = input_timer_ready ? input_stable : input_poll_state();

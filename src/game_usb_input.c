@@ -67,6 +67,7 @@ static bool usb_host_ready;
 static alarm_pool_t *usb_alarm_pool;
 static volatile uint32_t usb_button_state;
 static struct switch_pro_device procon;
+static uint32_t last_usb_poll_us;
 
 static void
 switch_pro_reset(void)
@@ -285,18 +286,36 @@ game_usb_input_init(void)
   }
 
   usb_host_ready = true;
+  last_usb_poll_us = time_us_32();
   printf("USB: PIO-USB host ready PIO%u SM0..2 DMA=%d DP=GP%u DM=GP%u alarm=%u irq=%u sys_hz=%lu\n",
          (unsigned)USB_PIO_INSTANCE_NUM, tx_ch, (unsigned)pio_cfg.pin_dp,
          pin_dm, alarm_num, alarm_irq, (unsigned long)sys_hz);
   return true;
 }
 
+static void
+usb_input_poll_internal(void)
+{
+  if (!usb_host_ready) return;
+  last_usb_poll_us = time_us_32();
+  tuh_task();
+  switch_pro_service();
+}
+
 void
 game_usb_input_poll(void)
 {
+  /* PIO-USB advances on 1 ms SOF frames. Throttling tight-loop polling avoids
+   * hammering TinyUSB's interrupt-disabling osal_queue critical section. */
   if (!usb_host_ready) return;
-  tuh_task();
-  switch_pro_service();
+  if ((uint32_t)(time_us_32() - last_usb_poll_us) < 1000u) return;
+  usb_input_poll_internal();
+}
+
+void
+game_usb_input_poll_now(void)
+{
+  usb_input_poll_internal();
 }
 
 uint32_t
