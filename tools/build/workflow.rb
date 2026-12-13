@@ -123,14 +123,14 @@ def engine_workflow(argv)
     opts.on('--volume-knob', 'ADC2/GP42 master volume (Pico Plus header GP28)') { options[:volume_knob] = true }
     opts.on('--i2s-data GPIO', Integer, 'I2S data pin (default: 28; PiZero or with volume knob: 17)') { |value| options[:i2s_data] = value }
     opts.on('--profiling', 'build firmware with USB serial frame profiling') { options[:profiling] = true }
-    opts.on('--clock-profile PROFILE', %w[stock weact-150 weact-200 weact-250 weact-300],
-            'WeAct clock/voltage profile (default: stock at 150 MHz)') do |value|
+    opts.on('--clock-profile PROFILE', %w[stock pizero-300 weact-150 weact-200 weact-250 weact-300],
+            'stock (TFT 150 MHz, DVI/mirror 252 MHz), pizero-300 or weact-{150,200,250,300}') do |value|
       options[:clock_profile] = value
     end
     opts.on('--clock-diagnostics', 'check the full scratch PSRAM before boot (PiZero or a WeAct clock profile)') do
       options[:clock_diagnostics] = true
     end
-    opts.on('--display-output OUTPUT', %w[tft dvi], 'display transport (DVI requires PiZero; default: tft)') do |value|
+    opts.on('--display-output OUTPUT', %w[tft dvi mirror], 'tft (default), dvi or mirror (TFT + DVI, PiZero)') do |value|
       options[:display_output] = value
     end
     opts.on('--tft-clock MHZ', Integer, 'set TFT SPI clock in MHz') { |value| options[:tft_clock_mhz] = value }
@@ -159,13 +159,19 @@ def engine_workflow(argv)
   options[:vm_opt] ||= PicoRubyGaming::VMProfile.default_for(firmware: options[:firmware], debug: vm_debug)
   options[:method_cache] ||= PicoRubyGaming::VMProfile.method_cache_default_for(
     firmware: options[:firmware], debug: vm_debug)
+  pizero = options[:board] == PIZERO_BOARD
   if options[:clock_profile] != 'stock'
-    fail_with('--clock-profile requires WeAct RP2350B Core') unless options[:board] == 'weact_studio_rp2350b_core'
+    if options[:clock_profile] == 'pizero-300'
+      fail_with('--clock-profile pizero-300 requires PiZero') unless pizero
+    elsif options[:board] != 'weact_studio_rp2350b_core'
+      fail_with('--clock-profile requires WeAct RP2350B Core')
+    end
     fail_with('--clock-profile requires an RP2350 firmware build') unless options[:firmware]
   end
-  pizero = options[:board] == PIZERO_BOARD
-  if options[:display_output] == 'dvi' && !(pizero && options[:firmware])
-    fail_with('--display-output dvi requires a PiZero firmware build')
+  dvi = options[:display_output] != 'tft'
+  mirror = options[:display_output] == 'mirror'
+  if dvi && !(pizero && options[:firmware])
+    fail_with("--display-output #{options[:display_output]} requires a PiZero firmware build")
   end
   if options[:clock_diagnostics]
     fail_with('--clock-diagnostics requires an RP2350 firmware build') unless options[:firmware]
@@ -233,7 +239,7 @@ def engine_workflow(argv)
       default: PicoRubyGaming::VMProfile.method_cache_default_for(debug: vm_debug))
     firmware_suffix += '-vm-state-sram' if options[:vm_state] == 'sram'
     firmware_suffix += "-#{options[:clock_profile]}" unless options[:clock_profile] == 'stock'
-    firmware_suffix += '-dvi' if options[:display_output] == 'dvi'
+    firmware_suffix += "-#{options[:display_output]}" if dvi
     firmware_suffix += '-clock-check' if options[:clock_diagnostics]
     firmware_suffix += '-audio-i2s' if options[:audio_output] == 'i2s'
     firmware_suffix += '-battery-warning' if options[:battery_warning]
@@ -311,7 +317,8 @@ def engine_workflow(argv)
       "-DGAME_VM_STATE_REGION=#{options[:vm_state]}",
       "-DGAME_CLOCK_PROFILE=#{options[:clock_profile]}",
       "-DGAME_CLOCK_DIAGNOSTICS=#{options[:clock_diagnostics] ? 'ON' : 'OFF'}",
-      "-DGAME_DVI=#{options[:display_output] == 'dvi' ? 'ON' : 'OFF'}",
+      "-DGAME_DVI=#{dvi ? 'ON' : 'OFF'}",
+      "-DGAME_DVI_MIRROR=#{mirror ? 'ON' : 'OFF'}",
       "-DGAME_BATTERY_WARNING=#{options[:battery_warning] ? 'ON' : 'OFF'}",
       "-DGAME_AUDIO_VOLUME_KNOB=#{options[:volume_knob] ? 'ON' : 'OFF'}",
       "-DGAME_AUDIO_MAX_GAIN=#{options[:audio_max_gain]}",
@@ -349,7 +356,8 @@ def engine_workflow(argv)
   puts "VM core: #{options[:vm_opt]} (#{options[:vm_opt] == 'speed' ? '-O2' : '-Os'})" if options[:firmware]
   puts "Method cache: #{options[:method_cache]} entries" if options[:firmware]
   puts "VM state: #{options[:vm_state]}" if options[:firmware]
-  puts "Clock profile: #{options[:display_output] == 'dvi' ? 'pizero-dvi' : options[:clock_profile]}" if options[:firmware]
+  puts "Display output: #{options[:display_output]}" if options[:firmware]
+  puts "Clock profile: #{dvi && options[:clock_profile] == 'stock' ? 'pizero-dvi' : options[:clock_profile]}" if options[:firmware]
   puts "Clock diagnostics: #{options[:clock_diagnostics] ? 'on' : 'off'}" if options[:firmware]
   puts "Firmware: #{File.join(firmware_dir, 'pico_ruby_gaming.uf2')}" if options[:firmware]
   puts "WASM runtime: #{File.join(ROOT, 'emulator', 'picoruby')}" if options[:wasm] && options[:emulator]

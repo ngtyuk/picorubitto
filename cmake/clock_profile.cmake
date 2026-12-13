@@ -1,8 +1,8 @@
-# Clock profiles are deliberately limited to the board that has been evaluated.
+# Clock profiles are board-specific. PiZero 300 MHz is experimental.
 # Set these before pico_sdk_init(): boot stage 2 is a separate target and must
 # receive the Flash divider as well as the application's SDK sources.
-set(GAME_CLOCK_PROFILE stock CACHE STRING "Clock profile: stock or weact-{150,200,250,300}")
-set_property(CACHE GAME_CLOCK_PROFILE PROPERTY STRINGS stock weact-150 weact-200 weact-250 weact-300)
+set(GAME_CLOCK_PROFILE stock CACHE STRING "Clock profile: stock, pizero-300 or weact-{150,200,250,300}")
+set_property(CACHE GAME_CLOCK_PROFILE PROPERTY STRINGS stock pizero-300 weact-150 weact-200 weact-250 weact-300)
 option(GAME_CLOCK_DIAGNOSTICS "Run full scratch PSRAM checks before boot (PiZero or WeAct profiles)" OFF)
 
 if(GAME_CLOCK_DIAGNOSTICS AND GAME_CLOCK_PROFILE STREQUAL "stock" AND
@@ -16,11 +16,25 @@ else()
   set(_clock_diagnostics 0)
 endif()
 
-if(GAME_DVI)
-  if(NOT PICO_BOARD STREQUAL "waveshare_rp2350_pizero" OR
-     NOT GAME_CLOCK_PROFILE STREQUAL "stock")
-    message(FATAL_ERROR "DVI requires Waveshare RP2350-PiZero and its dedicated clock profile")
+if(GAME_DVI_MIRROR AND NOT GAME_DVI)
+  message(FATAL_ERROR "GAME_DVI_MIRROR requires GAME_DVI")
+endif()
+if(GAME_DVI AND NOT PICO_BOARD STREQUAL "waveshare_rp2350_pizero")
+  message(FATAL_ERROR "DVI requires Waveshare RP2350-PiZero")
+endif()
+
+if(GAME_CLOCK_PROFILE STREQUAL "pizero-300")
+  if(NOT PICO_BOARD STREQUAL "waveshare_rp2350_pizero")
+    message(FATAL_ERROR "pizero-300 requires Waveshare RP2350-PiZero")
   endif()
+  set(_clock_profile_name pizero-300)
+  set(_clock_mhz 300)
+  set(_clock_vco 1500000000)
+  set(_clock_postdiv1 5)
+  set(_clock_postdiv2 1)
+  set(_clock_voltage VREG_VOLTAGE_1_25)
+  set(_clock_mv 1250)
+elseif(GAME_DVI AND GAME_CLOCK_PROFILE STREQUAL "stock")
   # PicoDVI shifts one TMDS bit per sys_clk cycle for 25.2 MHz VGA timing.
   set(_clock_profile_name pizero-dvi)
   set(_clock_mhz 252)

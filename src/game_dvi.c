@@ -28,6 +28,17 @@ _Static_assert(DVI_VERTICAL_REPEAT == 2 && DVI_SYMBOLS_PER_WORD == 2,
 _Static_assert(DVI_N_TMDS_BUFFERS == 0, "DVI uses only static TMDS buffers");
 
 static struct dvi_inst dvi;
+#if SYS_CLK_HZ == 300000000
+/* One bit/clock, 10 bits/pixel. Preserve the 640x480 active image and
+ * standard vertical porches. 30 MHz / (952 * 525) = 60.024 Hz. All
+ * horizontal intervals must contain whole pairs of TMDS symbols. */
+static const struct dvi_timing __not_in_flash_func(timing_300) = {
+  .h_sync_polarity = false, .h_front_porch = 64, .h_sync_width = 112,
+  .h_back_porch = 136, .h_active_pixels = 640,
+  .v_sync_polarity = false, .v_front_porch = 10, .v_sync_width = 2,
+  .v_back_porch = 33, .v_active_lines = 480, .bit_clk_khz = 300000
+};
+#endif
 static uint32_t scanout[2][GAME_DISPLAY_HEIGHT][SCANLINE_WORDS];
 static uint32_t tmds_lines[TMDS_BUFFER_COUNT][N_TMDS_LANES * TMDS_WORDS_PER_LANE];
 
@@ -102,7 +113,12 @@ static void __not_in_flash_func(dvi_core1)(void)
 
 bool game_dvi_init(void)
 {
+#if SYS_CLK_HZ == 300000000
+  dvi.timing = &timing_300;
+  printf("DVI: experimental 30 MHz pixel clock, 952x525 total\n");
+#else
   dvi.timing = &dvi_timing_640x480p_60hz;
+#endif
   if (clock_get_hz(clk_sys) != dvi.timing->bit_clk_khz * 1000u) {
     printf("DVI: unexpected system clock\n");
     return false;
@@ -152,9 +168,9 @@ bool game_dvi_wait_for_frame(void)
   return true;
 }
 
-bool game_dvi_present(const uint8_t *rgb565_be)
+const void *game_dvi_present(const uint8_t *rgb565_be)
 {
-  if (!game_dvi_wait_for_frame()) return false;
+  if (!game_dvi_wait_for_frame()) return NULL;
 
   /* RGB565 in the engine is high byte first. PicoDVI consumes two
    * little-endian pixels per word in the same left-to-right order. */
@@ -167,7 +183,8 @@ bool game_dvi_present(const uint8_t *rgb565_be)
                               ((pixels & 0xff00ff00u) >> 8);
     }
   }
+  const void *submitted = &scanout[back];
   back ^= 1;
   __atomic_store_n(&pending, 1, __ATOMIC_RELEASE);
-  return true;
+  return submitted;
 }

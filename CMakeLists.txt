@@ -6,6 +6,7 @@ set(PICO_SDK_PATH "${CMAKE_CURRENT_LIST_DIR}/deps/pico-sdk" CACHE PATH "Pico SDK
 set(PICORUBY_ROOT "" CACHE PATH "PicoRuby checkout")
 set(PICORUBY_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/../mruby/pico-gaming" CACHE PATH "PicoRuby cross-build directory")
 option(GAME_DVI "Use the RP2350-PiZero mini HDMI port for DVI video" OFF)
+option(GAME_DVI_MIRROR "Mirror DVI frames to SPI0 ST7789V" OFF)
 unset(GAME_TFT_DMA_FROM_PSRAM CACHE)
 set(GAME_TFT_DMA_FROM_PSRAM OFF)
 unset(GAME_TFT_PIPELINE CACHE)
@@ -181,6 +182,7 @@ endif()
 
 target_compile_definitions(pico_ruby_gaming PRIVATE
   GAME_DVI=$<BOOL:${GAME_DVI}>
+  GAME_DVI_MIRROR=$<BOOL:${GAME_DVI_MIRROR}>
   GAME_BATTERY_WARNING=$<BOOL:${GAME_BATTERY_WARNING}>
   GAME_AUDIO_VOLUME_KNOB=$<BOOL:${GAME_AUDIO_VOLUME_KNOB}>
   GAME_AUDIO_MAX_GAIN=${GAME_AUDIO_MAX_GAIN}

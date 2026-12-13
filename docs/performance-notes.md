@@ -28,16 +28,23 @@ APIの引数と上限は[APIリファレンス](api-reference.md)、メモリと
 
 ## PiZero DVI検証版の表示コスト
 
-PiZeroのDVI検証版は252MHzで、FlashとPSRAMは63MHz、周辺クロックは126MHzです。
+PiZeroのDVI検証版は既定で252MHz、FlashとPSRAMは63MHz、周辺クロックは126MHzです。
 Core 1が映像を常時エンコードし、Core 0は `present` ごとに150KiBをPSRAMの描画面から
 SRAMの空き走査面へコピーします。走査2面に300KiB、TMDS走査線5本に約19KiBを使います。
 画面更新の間隔がDVIのフレーム周期より短いと、書き換え可能な面が空くまで待ちます。
 3D深度バッファもPSRAMへ置きます。DVIの表示が安定する条件と実フレームレートは
 [PiZeroの検証手順](rp2350-pizero.md#dvi検証用uf2とrom)で計測します。
 
+[ミラー表示](rp2350-pizero.md#ミラー表示と300mhzの試験)では更新範囲の最上行から最下行までを
+全幅でまとめ、SPI0のDMAで送ります。更新のない場合はTFT転送を省きます。
+全画面の画素だけで320×240×16ビットあり、転送時間の理論下限は252MHz版のSPI 63MHzで
+約19.50ms、300MHz版のSPI 75MHzで約16.38msです。実際にはコマンドや待機時間もあるため、
+DVIの約60Hzとゲームの更新FPSは別々に評価します。300MHz版の画素クロックは30MHzで、
+水平の空白期間を変更するため、モニターが同期しない場合があります。
+
 ## WeActの段階的オーバークロック検証
 
-`engine --clock-profile`はWeAct RP2350B Core専用の設定です。既定の`stock`は
+`engine --clock-profile weact-*` はWeAct RP2350B Core専用の設定です。既定の`stock`は
 SDKの150MHz・電圧・PSRAM設定を維持します。150MHz超はRP2350の公式仕様外です。
 2026-11-13、利用者のWeAct実機で300MHz検証UF2の正常動作とゲーム性能の改善が報告されました。
 FPSや試験時間・温度の数値は未取得で、他の個体・電源・ゲームの安定性を保証するものではありません。

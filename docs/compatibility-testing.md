@@ -140,6 +140,11 @@ mini HDMIでは[DVI検証用UF2とROM](rp2350-pizero.md#dvi検証用uf2とrom)�
 `python3 tests/native/pizero_sd_test.py` はSPIとFatFsの応答を模擬し、タイマーの確保失敗、
 初回成功、低速再試行での成功、応答がない場合の打ち切りを検査します。
 
+`python3 tests/native/pizero_mirror_test.py` はDVIの走査面とTFT用DMAを模擬環境で検査します。
+実機では[ミラー表示と300MHzの試験](rp2350-pizero.md#ミラー表示と300mhzの試験)に従い、
+同じROMで両画面の色・座標と動きを比較します。USBログの初回受理だけでは
+TFTへの表示やモニターの同期を確認できません。
+
 ### WeActクロック候補の評価
 
 手順は[実機ガイド](hardware.md#オーバークロック検証と復旧)、候補値は

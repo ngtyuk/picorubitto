@@ -103,13 +103,13 @@ with tempfile.TemporaryDirectory(prefix='gaming-clock-runtime-') as directory:
             f'-DGAME_DVI={dvi}', '-DPICO_FLASH_SPI_CLKDIV=4',
             '-DGAME_CLOCK_MIN_MV=1250', '-DGAME_CLOCK_PROFILE_NAME="weact-test"',
             str(root / 'src/game_clock.c'), str(path / 'main.c'), '-o', str(executable)], check=True)
-        for hz in ([252000000] if dvi else [150000000, 200000000, 250000000, 300000000]):
+        for hz in ([252000000, 300000000] if dvi else [150000000, 200000000, 250000000, 300000000]):
             result = subprocess.run([str(executable), str(hz)], capture_output=True, text=True, check=True)
             if custom:
                 assert f'sys_hz={hz}' in result.stdout
                 assert 'usb_hz=48000000 adc_hz=48000000' in result.stdout
                 if dvi:
-                    assert 'flash_div=4 flash_hz=63000000 psram_div=4 psram_hz=63000000' in result.stdout
+                    assert f'flash_div=4 flash_hz={hz//4} psram_div=4 psram_hz={hz//4}' in result.stdout
             else:
                 assert result.stdout == ''
 print('clock runtime regression: PASS (stock, normal profiles, diagnostics; ASan/UBSan)')

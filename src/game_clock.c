@@ -13,7 +13,7 @@
 void
 game_clock_init(void)
 {
-#if GAME_DVI
+#if GAME_DVI || (defined(WAVESHARE_RP2350_PIZERO) && GAME_CLOCK_CUSTOM)
   /* RP2350 can restore the ROM's divider (observed /3) during PSRAM
    * detection. Only CLKDIV can be changed while XIP is active. Never
    * speed up a board that already has a more conservative setting. */

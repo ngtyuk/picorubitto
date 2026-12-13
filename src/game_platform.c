@@ -464,9 +464,11 @@ static const char *platform_boot_error = "BOOT";
 static bool tft_ready; /* The selected display backend is ready. */
 static bool sd_ready;
 static FATFS sd_fs;
-#if !GAME_DVI
+#if !GAME_DVI || GAME_DVI_MIRROR
 static int tft_dma_channel = -1;
-#if GAME_ENABLE_DIRTY_RECT || (!GAME_FRAMEBUFFER_IN_SRAM && !GAME_TFT_DMA_FROM_PSRAM)
+#if GAME_DVI_MIRROR
+static bool tft_mirror_busy;
+#elif GAME_ENABLE_DIRTY_RECT || (!GAME_FRAMEBUFFER_IN_SRAM && !GAME_TFT_DMA_FROM_PSRAM)
 #if GAME_TFT_PIPELINE
 static uint8_t tft_stripe[2][TFT_STRIPE_BYTES] __attribute__((aligned(4)));
 #else
@@ -1343,7 +1345,7 @@ sd_timer_callback(repeating_timer_t *timer)
   return true;
 }
 
-#if !GAME_DVI
+#if !GAME_DVI || GAME_DVI_MIRROR
 static void
 tft_select(void)
 {
@@ -1468,9 +1470,70 @@ tft_init(void)
   sleep_ms(10);
 
   tft_dma_channel = dma_claim_unused_channel(false);
+#if GAME_DVI_MIRROR
+  if (tft_dma_channel < 0) {
+    printf("TFT: no DMA channel for mirror\n");
+    tft_ready = false;
+    return;
+  }
+#endif
   tft_ready = true;
   printf("TFT: ready, DMA channel=%d\n", tft_dma_channel);
 }
+
+#if GAME_DVI_MIRROR
+/* The previous snapshot cannot be reused until the next DVI present.
+ * Finish its transfer here even on a clean frame. The new snapshot may
+ * then be read concurrently by the DVI encoder and SPI0 DMA. */
+static void
+tft_mirror_submit(const void *snapshot)
+{
+  if (tft_mirror_busy) {
+#if GAME_ENABLE_PROFILING
+    uint32_t started = profile_now();
+#endif
+    dma_channel_wait_for_finish_blocking(tft_dma_channel);
+    tft_wait_for_idle();
+    tft_deselect();
+    while (spi_is_readable(TFT_SPI)) (void)spi_get_hw(TFT_SPI)->dr;
+    spi_get_hw(TFT_SPI)->icr = SPI_SSPICR_RORIC_BITS;
+    spi_set_format(TFT_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+    tft_mirror_busy = false;
+#if GAME_ENABLE_PROFILING
+    profile_present_dma_wait_us += profile_now() - started;
+#endif
+  }
+  if (!dirty_rect_count) return;
+
+  /* One contiguous band avoids a stripe copy and per-row DMA setup. */
+  uint16_t first = dirty_rects[0].y0, last = dirty_rects[0].y1;
+  for (size_t i = 1; i < dirty_rect_count; ++i) {
+    if (dirty_rects[i].y0 < first) first = dirty_rects[i].y0;
+    if (dirty_rects[i].y1 > last) last = dirty_rects[i].y1;
+  }
+  uint32_t pixels = (last - first + 1u) * GAME_DISPLAY_WIDTH;
+  const uint8_t *start = (const uint8_t *)snapshot + first * GAME_DISPLAY_WIDTH * 2u;
+  tft_set_window(0, first, GAME_DISPLAY_WIDTH - 1, last);
+  tft_select();
+  gpio_put(TFT_DC_PIN, 0);
+  uint8_t command = 0x2c;
+  spi_write_blocking(TFT_SPI, &command, 1);
+  gpio_put(TFT_DC_PIN, 1);
+  /* Native RGB565 halfwords go onto the wire high byte first. */
+  spi_set_format(TFT_SPI, 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+  dma_channel_config config = dma_channel_get_default_config(tft_dma_channel);
+  channel_config_set_transfer_data_size(&config, DMA_SIZE_16);
+  channel_config_set_dreq(&config, spi_get_dreq(TFT_SPI, true));
+  dma_channel_configure(tft_dma_channel, &config, &spi_get_hw(TFT_SPI)->dr,
+                        start, pixels, true);
+  tft_mirror_busy = true;
+#if GAME_ENABLE_PROFILING
+  profile_present_dma_submits++;
+  profile_dirty_rects = 1;
+  profile_dirty_bytes = pixels * 2u;
+#endif
+}
+#endif
 #endif
 
 static uint32_t input_poll_state(void);
@@ -1937,9 +2000,13 @@ game_platform_boot(void)
   printf("INPUT: GP2..GP7, GP9, GP12, GP14, GP16 pull-ups enabled\n");
 #if GAME_DVI
   tft_ready = game_dvi_init();
+#if GAME_DVI_MIRROR
+  if (tft_ready) tft_init();
+  if (tft_ready) printf("DISPLAY: mirror DVI + ST7789V SPI0\n");
+#endif
   if (tft_ready) tft_ready = game_display_boot() && game_dvi_wait_for_frame();
   if (!tft_ready) {
-    printf("DISPLAY: DVI startup failed, checking SD independently\n");
+    printf("DISPLAY: startup failed, checking SD independently\n");
     sd_init();
     return false;
   }
@@ -5125,8 +5192,11 @@ game_display_present(void)
   }
 #endif
 #if GAME_DVI
-  if (!game_dvi_present(framebuffer)) return false;
-#if GAME_ENABLE_PROFILING
+  const void *snapshot = game_dvi_present(framebuffer);
+  if (!snapshot) return false;
+#if GAME_DVI_MIRROR
+  tft_mirror_submit(snapshot);
+#elif GAME_ENABLE_PROFILING
   profile_dirty_bytes = GAME_FRAMEBUFFER_BYTES;
 #endif
 #elif GAME_TFT_CORE1

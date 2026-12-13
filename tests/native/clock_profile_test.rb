@@ -7,7 +7,7 @@ class ClockProfileTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   PIZERO = 'waveshare_rp2350_pizero'
 
-  def configure(profile, board = 'weact_studio_rp2350b_core', diagnostics: false, dvi: false)
+  def configure(profile, board = 'weact_studio_rp2350b_core', diagnostics: false, dvi: false, mirror: false)
     Dir.mktmpdir('gaming-clock-') do |dir|
       FileUtils.mkdir_p(File.join(dir, 'sdk-child'))
       File.write(File.join(dir, 'sdk-child/CMakeLists.txt'), <<~CMAKE)
@@ -22,7 +22,8 @@ class ClockProfileTest < Minitest::Test
       CMAKE
       output, status = Open3.capture2e('cmake', '-S', dir, '-B', File.join(dir, 'build'),
         "-DGAME_CLOCK_PROFILE=#{profile}", "-DPICO_BOARD=#{board}",
-        "-DGAME_CLOCK_DIAGNOSTICS=#{diagnostics ? 'ON' : 'OFF'}", "-DGAME_DVI=#{dvi ? 'ON' : 'OFF'}")
+        "-DGAME_CLOCK_DIAGNOSTICS=#{diagnostics ? 'ON' : 'OFF'}", "-DGAME_DVI=#{dvi ? 'ON' : 'OFF'}",
+        "-DGAME_DVI_MIRROR=#{mirror ? 'ON' : 'OFF'}")
       definitions = status.success? ? File.read(File.join(dir, 'build/inherited.txt')).split(';') : []
       return [definitions, output, status]
     end
@@ -101,6 +102,34 @@ class ClockProfileTest < Minitest::Test
     assert_includes output, 'DVI requires Waveshare RP2350-PiZero'
   end
 
+  def test_pizero_mirror_and_300_are_independent
+    defs, output, status = configure('stock', PIZERO, dvi: true, mirror: true)
+    assert status.success?, output
+    assert_includes defs, 'SYS_CLK_HZ=252000000'
+    [[false, false], [true, false], [true, true]].each do |dvi, mirror|
+      defs, output, status = configure('pizero-300', PIZERO, dvi: dvi, mirror: mirror)
+      assert status.success?, output
+      settings = defs.to_h { |item| item.split('=', 2) }
+      assert_equal '300000000', settings['SYS_CLK_HZ']
+      assert_equal 300_000_000, Integer(settings['PLL_SYS_VCO_FREQ_HZ']) /
+                                Integer(settings['PLL_SYS_POSTDIV1']) / Integer(settings['PLL_SYS_POSTDIV2'])
+      assert_equal '4', settings['PICO_FLASH_SPI_CLKDIV']
+      assert_equal '75000000', settings['PICO_DEFAULT_PSRAM_MAX_FREQ']
+      assert_equal 'VREG_VOLTAGE_1_25', settings['SYS_CLK_VREG_VOLTAGE_MIN']
+    end
+    refute configure('stock', PIZERO, mirror: true).last.success?
+    refute configure('pizero-300').last.success?
+    refute configure('weact-300', PIZERO, dvi: true).last.success?
+  end
+
+  def test_cli_rejects_pizero_options_on_default_board
+    [%w[--display-output mirror], %w[--clock-profile pizero-300]].each do |args|
+      output, status = Open3.capture2e('ruby', File.join(ROOT, 'tools/build/workflow.rb'), 'engine', *args)
+      refute status.success?
+      assert_includes output, 'PiZero'
+    end
+  end
+
   def test_cli_rejects_profile_without_weact_firmware
     [%w[--clock-profile weact-300],
      %w[--board weact_studio_rp2350b_core --clock-profile weact-200 --wasm-only]].each do |args|
@@ -123,7 +152,9 @@ class ClockProfileTest < Minitest::Test
       %w[--audio-output i2s --i2s-data 28] => 'PiZero I2S requires BCLK=26, WS=27, DATA=17',
       %w[--audio-output i2s --i2s-bclk 27] => 'PiZero I2S requires BCLK=26, WS=27, DATA=17',
       %w[--clock-diagnostics --wasm-only] => 'requires an RP2350 firmware build',
-      %w[--display-output dvi --wasm-only] => 'dvi requires a PiZero firmware build'
+      %w[--display-output dvi --wasm-only] => 'dvi requires a PiZero firmware build',
+      %w[--display-output mirror --wasm-only] => 'mirror requires a PiZero firmware build',
+      %w[--clock-profile pizero-300 --wasm-only] => '--clock-profile requires an RP2350 firmware build'
     }.each do |args, message|
       output, status = Open3.capture2e('ruby', File.join(ROOT, 'tools/build/workflow.rb'),
         'engine', '--board', PIZERO, *args)

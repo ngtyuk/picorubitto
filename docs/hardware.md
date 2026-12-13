@@ -89,7 +89,8 @@ PWM版は通常の出力先です。既存のAPI14 ROMと音声素材を継続�
 
 U1に8MiBのPSRAMを実装し、カードを基板内蔵のmicroSDスロットに挿します。
 PSRAM部品の候補と実装前の照合項目は[対応ロードマップ](rp2350-pizero.md#psramの増設)を
-参照してください。画面は外付けST7789V、操作はGPIOボタンです。GP番号と40ピンヘッダーの
+参照してください。画面は外付けST7789V、mini HDMIのDVI、または両方を選べます。
+操作はGPIOボタンです。GP番号と40ピンヘッダーの
 物理ピン番号の対応を下表に示します。
 
 | 機能 | RP2350 GPIO | 物理ピン |
@@ -106,7 +107,9 @@ UF2はBOOTを使って書き込み、起動ログはUSB（J4）側で読みま�
 ビルドコマンドに `--audio-output i2s`を追加します。PIO-USBはGP28/29、
 microSDのDAT2はGP42に配線されているため、I2SのDINはGP17、音量はゲーム側から制御します。
 mini HDMI出力を試す場合は[DVI検証用UF2とROM](rp2350-pizero.md#dvi検証用uf2とrom)を使用します。
-DVI検証版の操作は同じGPIOボタンです。PIO-USBホスト入力は[ロードマップ](rp2350-pizero.md#対応ロードマップ)に
+DVIとST7789Vに同じ画面を出す場合は、表のTFT信号とモジュール指定の電源・GND・
+バックライトを接続し、[ミラー版](rp2350-pizero.md#ミラー表示と300mhzの試験)を使います。
+ボタン配線は共通です。PIO-USBホスト入力は[ロードマップ](rp2350-pizero.md#対応ロードマップ)に
 沿って評価します。ピン番号の出典は[Waveshare回路図](https://files.waveshare.com/wiki/RP2350-PiZero/RP2350-PiZero.pdf)です。
 
 ### Pimoroni Pico Plus 2の場合

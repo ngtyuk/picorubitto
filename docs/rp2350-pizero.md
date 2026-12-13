@@ -3,6 +3,7 @@
 8MiBのPSRAMを増設したWaveshare RP2350-PiZeroで、内蔵microSDから統合テストROMと
 既存ゲームを実行し、mini HDMI端子からDVIで表示できることを確認した。
 操作はGPIOボタン、音声は外付けアンプを使う。外付けST7789V版もビルドできる。
+TFTとDVIへの同時表示、300MHz動作はそれぞれ独立した[試験オプション](#ミラー表示と300mhzの試験)で選べる。
 
 ## 基板仕様とPicoRubittoでの扱い
 
@@ -58,11 +59,54 @@ DMAを6チャネルとDMA IRQ1、画素クロックにGP38/39のPWMを使う。
 PIO0を使う外付けI2Sと組み合わせてビルドできる。mini HDMIからはDVI映像を出力し、
 音声は従来の外付けPWM/I2Sへ出す。
 
-DVIには25.2MHzの画素クロックが必要なため、検証版はCPUを252MHz、コア電圧下限を1.20Vに
+標準の640×480・60Hzには25.2MHzの画素クロックが必要なため、DVIの既定値はCPUを252MHz、コア電圧下限を1.20Vに
 設定する。252MHzはRP2350の定格150MHzを超える。FlashとPSRAMは63MHzになるよう分周し、
 冷間起動でPSRAM全域とストレージを確認する。切り分けには定格150MHzのPiZero TFT版も使える。
 出典は[Waveshare DVIデモ](https://www.waveshare.com/wiki/RP2350-PiZero)と
 [PicoDVIのソース](https://github.com/Wren6991/PicoDVI)。
+
+### ミラー表示と300MHzの試験
+
+次の組み合わせはPiZero専用。既定値はTFT単独で150MHz。DVI単独の252MHz版は
+実機で動作を確認した。ミラー表示と300MHz版は実機評価前で、150MHz超は定格外。
+
+| `--display-output` | `--clock-profile` 省略時 | `--clock-profile pizero-300` |
+| --- | --- | --- |
+| `tft` | TFT 150MHz | TFT 300MHz |
+| `dvi` | DVI 252MHz | DVI 300MHz |
+| `mirror` | TFT＋DVI 252MHz | TFT＋DVI 300MHz |
+
+電源を外し、[配線表](hardware.md#waveshare-rp2350-pizeroの場合)のSPI0用5信号と
+電源・GND・バックライトをST7789Vへ接続する。mini HDMIはそのまま使う。
+2画面には同じゲームを表示する。TFTは320×240、DVIは縦横2倍の640×480。
+ROMの変更は不要。両画面の走査開始は同期しない。
+
+```sh
+# 同時表示を先に確認
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero \
+  --display-output mirror --clock-diagnostics
+# 同じ配線・ROMで300MHzを比較
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero \
+  --display-output mirror --clock-profile pizero-300 --clock-diagnostics
+```
+
+いずれも既定の音声はPWM。MAX98357Aなら両方に `--audio-output i2s` を追加する。
+UF2はそれぞれ `build/firmware-release-waveshare-rp2350-pizero-mirror-clock-check/` と
+`build/firmware-release-waveshare-rp2350-pizero-pizero-300-mirror-clock-check/` の
+`pico_ruby_gaming.uf2`。I2S版のディレクトリ名には末尾に `-audio-i2s` が付く。
+
+1. 252MHz版で `CLOCK TEST: PASS`、`DISPLAY: mirror DVI + ST7789V SPI0`、
+   `DVI: initial frame accepted by Core 1` を確認する。DVI検証ROMで両画面の色と四隅、
+   動くバーを比べる。統合ROMの音声・描画と既存ゲームも試す。
+2. 300MHz版はコア電圧下限1.25V、Flash・PSRAMの目標は各75MHz。
+   電源を入れ直し、`CLOCK: profile=pizero-300` と全域検査を確認して同じ内容を試す。
+   画素クロック30MHzで水平の空白期間を延ばし、952×525の総画素で約60.024Hzにする。
+   この独自タイミングに対応しないモニターではTFTだけ映る場合がある。
+3. HDMIだけ映らない場合は252MHz版と比較する。TFTだけ乱れる場合は
+   `--tft-clock 40` で比較する。TFT速度だけを変えると出力先が同じになるため、
+   比較用に `--firmware-dir build/pizero-mirror-slow-spi` を指定できる。
+   PSRAMエラー、再起動、音切れや映像の乱れが出たら試験を止める。
+   BOOTを押しながらUSB接続し、動作確認済みのUF2に戻す。自動切替はない。
 
 ### DVI検証用UF2とROM
 
