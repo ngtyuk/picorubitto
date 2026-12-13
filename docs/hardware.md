@@ -1,7 +1,7 @@
 # 実機の接続と起動
 
-対応ボードはPimoroni Pico Plus 2（RP2350）とWeAct RP2350B Core Board（8MB PSRAM）です。
-8MiB PSRAMを増設したWaveshare RP2350-PiZero向けには実機評価用UF2を生成できます。
+対応ボードはPimoroni Pico Plus 2（RP2350）、WeAct RP2350B Core Board（8MB PSRAM）、
+[Waveshare RP2350-PiZero](#waveshare-rp2350-pizeroの場合)（8MiB PSRAM増設）です。
 UF2のビルド環境は[セットアップ](getting-started.md)、ゲームROMの生成は
 [ゲーム作成](game-development.md)を参照してください。microSDカードはFAT32で用意します。
 
@@ -108,9 +108,15 @@ UF2はBOOTを使って書き込み、起動ログはUSB（J4）側で読みま�
 microSDのDAT2はGP42に配線されているため、I2SのDINはGP17、音量はゲーム側から制御します。
 mini HDMI出力を試す場合は[DVI検証用UF2とROM](rp2350-pizero.md#dvi検証用uf2とrom)を使用します。
 DVIとST7789Vに同じ画面を出す場合は、表のTFT信号とモジュール指定の電源・GND・
-バックライトを接続し、[ミラー版](rp2350-pizero.md#ミラー表示と300mhzの試験)を使います。
+バックライトを接続し、[ミラー版](rp2350-pizero.md#ミラー表示とクロック設定)を使います。
 ボタン配線は共通です。PIO-USBホスト入力は[ロードマップ](rp2350-pizero.md#対応ロードマップ)に
 沿って評価します。ピン番号の出典は[Waveshare回路図](https://files.waveshare.com/wiki/RP2350-PiZero/RP2350-PiZero.pdf)です。
+
+**バックライトが点いてもTFTが黒い場合**は、電源を切ってアンプを外し、同じUF2と
+配線のままTFTの表示を確認します。映る場合は、アンプとTFTの電源線・GND線を
+電源側からそれぞれ短く引き、細い配線を長く共有しないようにします。各機器のGNDは
+共通に保ち、電源電圧はモジュールの仕様に合わせます。TFTのSDAはMOSI、SCLはSCKです。
+`TFT: ready` は送信側の準備完了を示し、パネルの表示状態は読み取っていません。
 
 ### Pimoroni Pico Plus 2の場合
 

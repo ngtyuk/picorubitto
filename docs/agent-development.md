@@ -45,7 +45,7 @@ WeActでI2SのDINをGP28、音量ダイヤルをGP42、出力上限を50%にす�
 | VM管理データの配置比較 | `--vm-state psram\|sram`。既定はpsram、sramは実機専用の比較設定 |
 | ビルド対象 | `--firmware-only`、`--wasm-only`、`--no-emulator-runtime` |
 | 映像出力 | `--display-output tft`（既定）。PiZeroは `dvi` または `mirror`（TFT＋DVI）も選択可能 |
-| PiZeroクロック | [試験設定](rp2350-pizero.md#ミラー表示と300mhzの試験)は `--clock-profile pizero-300`。省略時はTFT 150MHz、DVI・ミラー252MHz |
+| PiZeroクロック | [試験設定](rp2350-pizero.md#ミラー表示とクロック設定)は `--clock-profile pizero-300`。省略時はTFT 150MHz、DVI・ミラー252MHz |
 | パス | `--picoruby-root`、`--build-root`、`--firmware-dir`、`--arm-toolchain` |
 | 調査 | `--debug`、`--profiling` |
 | WeActクロック | `--clock-profile stock\|weact-150\|weact-200\|weact-250\|weact-300`。既定はstock（150MHz） |

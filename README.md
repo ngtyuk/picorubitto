@@ -19,7 +19,8 @@ Studio supports English and Japanese; use the language button to switch.
 - Directional buttons, A/B, L/R, and START/SELECT
 - Low-poly 3D with depth testing, WAV playback with up to four voices, saves,
   and rectangle collision detection
-- Supported boards: Pimoroni Pico Plus 2 and WeAct RP2350B Core Board with 8 MB PSRAM
+- Supported boards include Pimoroni Pico Plus 2, WeAct RP2350B Core Board with 8 MB PSRAM,
+  and [Waveshare RP2350-PiZero](docs/rp2350-pizero.md) with 8 MiB PSRAM fitted.
 
 ## Set up from scratch
 
@@ -180,7 +181,18 @@ Above 150 MHz is outside the RP2350 specification. See the
 [clock build guide](docs/agent-development.md#weactを300mhzでビルドするとき) and
 [hardware validation and recovery](docs/hardware.md#オーバークロック検証と復旧).
 
-To use Studio after either hardware build, also run
+On Waveshare RP2350-PiZero, use this command to display the same game on an
+external ST7789V and a DVI monitor connected via mini HDMI.
+
+```sh
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero --display-output mirror
+```
+
+PiZero supports `tft` (default, 150 MHz), `dvi`, and `mirror`. DVI and mirroring
+default to 252 MHz, above the rated CPU frequency. See the [pinout](docs/hardware.md#waveshare-rp2350-pizeroの場合)
+and [clock options](docs/rp2350-pizero.md#ミラー表示とクロック設定) (Japanese).
+
+To use Studio after building for any board, also run
 `ruby tools/build/workflow.rb studio`.
 
 ### 5. Run the browser demos
@@ -206,9 +218,9 @@ SELECT. Audio starts after a key press or an on-screen button click. See the
 
 ### 6. Run a sample on hardware
 
-You need a supported board, a wired ST7789V display, microSD interface, buttons,
-and the audio circuit if you want sound. The boards alone do not provide these
-peripherals. Follow the [wiring guide](docs/hardware.md) (Japanese) first.
+Follow the [wiring guide](docs/hardware.md) (Japanese) to connect the display,
+microSD interface, buttons, and optional audio circuit. PiZero uses its onboard
+microSD slot. With DVI alone, you can leave the TFT disconnected.
 
 After the hardware build, generate the sample ROM using the matching compiler:
 

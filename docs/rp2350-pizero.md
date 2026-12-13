@@ -2,8 +2,8 @@
 
 8MiBのPSRAMを増設したWaveshare RP2350-PiZeroで、内蔵microSDから統合テストROMと
 既存ゲームを実行し、mini HDMI端子からDVIで表示できることを確認した。
-操作はGPIOボタン、音声は外付けアンプを使う。外付けST7789V版もビルドできる。
-TFTとDVIへの同時表示、300MHz動作はそれぞれ独立した[試験オプション](#ミラー表示と300mhzの試験)で選べる。
+外付けST7789VとDVIへの[ミラー表示](#ミラー表示とクロック設定)にも正式対応した。
+操作はGPIOボタン、音声は外付けアンプを使う。
 
 ## 基板仕様とPicoRubittoでの扱い
 
@@ -13,7 +13,7 @@ TFTとDVIへの同時表示、300MHz動作はそれぞれ独立した[試験オ�
 | フラッシュ | 基板上の16MiB QSPIフラッシュ、U4 | Pico SDK標準ボード定義の起動設定 |
 | PSRAM | U1の増設ランド、3.3V、CS1=GP47。データとクロックをフラッシュと共用 | 8MiB、容量はSDKがチップIDから検出。QPI上限75MHz |
 | microSD | SPI1でSCK=GP30、MOSI=GP31、MISO=GP40、ソフトウェアCS=GP43。4-bit SDIOのDAT0～3はGP40～43 | 既存FatFsのSPIモード。400kHzで初期化し、25MHzを上限にマウント |
-| DVI | mini HDMIのデータペアはGP32–33（D2）、GP34–35（D1）、GP36–37（D0）、クロックはGP38–39 | `--display-output dvi` の試験ビルドでPIO/DMAによる640×480・60Hz映像を出力 |
+| DVI | mini HDMIのデータペアはGP32–33（D2）、GP34–35（D1）、GP36–37（D0）、クロックはGP38–39 | `--display-output dvi` または `mirror` でPIO/DMAによる640×480・60Hz映像を出力 |
 | USB | J4はRP2350のUSB、J2はGP28/29のPIO-USB | J4でUF2書き込み・USB CDC |
 | 操作・音声 | 40ピンヘッダーからGPIO。GP42はmicroSDに接続 | GPIOボタン、PWM GP15、またはI2S GP26/27/17 |
 | 電源 | USB給電、基板上にバッテリーコネクタと充電回路 | 初回はUSB給電で検証 |
@@ -54,7 +54,7 @@ SPIのSD読み込みがゲームのボトルネックと計測された場合は
 ### DVIの実装構成
 
 ボード側の映像配線はGP32〜39にあり、RP2350のHSTXはGP12〜19に出る。
-試験ビルドはCore 1のSIO TMDSエンコーダ、GPIOベース16のPIO1を3ステートマシン、
+DVI単独とミラーではCore 1のSIO TMDSエンコーダ、GPIOベース16のPIO1を3ステートマシン、
 DMAを6チャネルとDMA IRQ1、画素クロックにGP38/39のPWMを使う。
 PIO0を使う外付けI2Sと組み合わせてビルドできる。mini HDMIからはDVI映像を出力し、
 音声は従来の外付けPWM/I2Sへ出す。
@@ -65,10 +65,10 @@ PIO0を使う外付けI2Sと組み合わせてビルドできる。mini HDMIか�
 出典は[Waveshare DVIデモ](https://www.waveshare.com/wiki/RP2350-PiZero)と
 [PicoDVIのソース](https://github.com/Wren6991/PicoDVI)。
 
-### ミラー表示と300MHzの試験
+### ミラー表示とクロック設定
 
-次の組み合わせはPiZero専用。既定値はTFT単独で150MHz。DVI単独の252MHz版は
-実機で動作を確認した。ミラー表示と300MHz版は実機評価前で、150MHz超は定格外。
+PiZeroでは映像出力とクロックを独立に指定できる。既定はTFT単独で150MHz。
+150MHz超は定格外。300MHzは任意の試験設定で、DVI出力時は独自の映像タイミングを使う。
 
 | `--display-output` | `--clock-profile` 省略時 | `--clock-profile pizero-300` |
 | --- | --- | --- |
@@ -82,6 +82,20 @@ PIO0を使う外付けI2Sと組み合わせてビルドできる。mini HDMIか�
 ROMの変更は不要。両画面の走査開始は同期しない。
 
 ```sh
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero --display-output mirror
+```
+
+通常版は `build/firmware-release-waveshare-rp2350-pizero-mirror/pico_ruby_gaming.uf2`。
+既定の音声はPWM。MAX98357Aを使う場合は `--audio-output i2s` を追加する。
+
+**実機結果（2026-12-13）**　8MiB増設機でDVI単独の252MHz動作、300MHzでの動作、
+およびTFTとDVIの同時表示を確認した。TFTのバックライトだけが点灯した症状は、
+アンプとTFTの[電源・GND配線](hardware.md#waveshare-rp2350-pizeroの場合)を見直して解消した。
+最後に両画面が映った時点のクロック、音声方式、連続運転時間は未記録。
+
+#### PSRAM全域診断付きで比較する場合
+
+```sh
 # 同時表示を先に確認
 ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero \
   --display-output mirror --clock-diagnostics
@@ -90,7 +104,6 @@ ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero \
   --display-output mirror --clock-profile pizero-300 --clock-diagnostics
 ```
 
-いずれも既定の音声はPWM。MAX98357Aなら両方に `--audio-output i2s` を追加する。
 UF2はそれぞれ `build/firmware-release-waveshare-rp2350-pizero-mirror-clock-check/` と
 `build/firmware-release-waveshare-rp2350-pizero-pizero-300-mirror-clock-check/` の
 `pico_ruby_gaming.uf2`。I2S版のディレクトリ名には末尾に `-audio-i2s` が付く。
@@ -102,7 +115,8 @@ UF2はそれぞれ `build/firmware-release-waveshare-rp2350-pizero-mirror-clock-
    電源を入れ直し、`CLOCK: profile=pizero-300` と全域検査を確認して同じ内容を試す。
    画素クロック30MHzで水平の空白期間を延ばし、952×525の総画素で約60.024Hzにする。
    この独自タイミングに対応しないモニターではTFTだけ映る場合がある。
-3. HDMIだけ映らない場合は252MHz版と比較する。TFTだけ乱れる場合は
+3. HDMIだけ映らない場合は252MHz版と比較する。TFTだけ黒い場合は電源を切ってアンプを外し、
+   電源・GND配線を切り分ける。TFTだけ乱れる場合は
    `--tft-clock 40` で比較する。TFT速度だけを変えると出力先が同じになるため、
    比較用に `--firmware-dir build/pizero-mirror-slow-spi` を指定できる。
    PSRAMエラー、再起動、音切れや映像の乱れが出たら試験を止める。

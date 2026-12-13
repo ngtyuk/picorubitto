@@ -68,16 +68,23 @@ WASMランタイムも同時に更新されます。Pico Plus 2向けの標準�
 
 標準releaseの詳細と比較用オプションは[性能メモ](performance-notes.md)を参照してください。
 
-8MiBのPSRAMを実装したWaveshare RP2350-PiZero向けの実機評価用ビルドは次のコマンドで生成します。
-内蔵microSDと外付けST7789Vを使う構成です。[PiZeroの配線](hardware.md#waveshare-rp2350-pizeroの場合)を
-確認してください。
+Waveshare RP2350-PiZeroは8MiBのPSRAMを増設し、内蔵microSDを使います。
+[PiZeroの配線](hardware.md#waveshare-rp2350-pizeroの場合)に合わせて映像出力を選びます。
 
 ```sh
+# 外付けST7789Vのみ（既定）
 ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero
+# mini HDMIからDVIのみ
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero --display-output dvi
+# 外付けST7789VとDVIに同じ画面を表示
+ruby tools/build/workflow.rb engine --board waveshare_rp2350_pizero --display-output mirror
 ```
 
-出力は `build/firmware-release-waveshare-rp2350-pizero/pico_ruby_gaming.uf2` と
-`emulator/picoruby/` です。PSRAMの全域を診断するUF2は `--clock-diagnostics` を追加します。
+UF2は `build/firmware-release-waveshare-rp2350-pizero/` 内の `pico_ruby_gaming.uf2` です。
+DVI単独とミラーではディレクトリ名の末尾にそれぞれ `-dvi`、`-mirror` が付きます。
+TFT単独は既定で150MHz、DVIとミラーは定格を超える252MHzで動作します。
+[クロック設定と動作確認](rp2350-pizero.md#ミラー表示とクロック設定)を参照してください。
+PSRAMの全域を診断するUF2は `--clock-diagnostics` を追加します。
 
 実機だけ・ブラウザだけのビルドは、それぞれ`engine --firmware-only`・`engine --wasm-only`です。
 エンジンや共通APIを変更した場合は、両方をビルドします。
