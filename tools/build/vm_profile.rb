@@ -3,6 +3,7 @@
 require 'digest'
 require 'json'
 require 'fileutils'
+require 'rbconfig'
 
 module PicoRubyGaming
   # VM optimization changes only picoruby-mruby's compiler. The method
@@ -29,19 +30,22 @@ module PicoRubyGaming
     end
 
     def host_compiler(root)
+      exe = RbConfig::CONFIG['EXEEXT']
+      names = exe.empty? ? ['mrbc'] : ['mrbc', "mrbc#{exe}"]
       profiles = [DEFAULT, 'size'].uniq
-      candidates = profiles.map do |name|
-        File.join(build_root(root, name), 'mrbc', 'default', 'bin', 'mrbc')
+      candidates = []
+      profiles.each do |name|
+        names.each { |bin| candidates << File.join(build_root(root, name), 'mrbc', 'default', 'bin', bin) }
       end
       (METHOD_CACHE_SIZES - [DEFAULT_METHOD_CACHE_SIZE]).each do |size|
         profiles.each do |name|
-          candidates << File.join(build_root(root, name, method_cache: size), 'mrbc', 'default', 'bin', 'mrbc')
+          names.each { |bin| candidates << File.join(build_root(root, name, method_cache: size), 'mrbc', 'default', 'bin', bin) }
         end
       end
       # Earlier comparison builds kept cache256 in a suffixed directory.
       profiles.each do |name|
         base = name == 'size' ? 'mruby' : 'mruby-vm-speed'
-        candidates << File.join(root, "#{base}-method-cache256", 'mrbc', 'default', 'bin', 'mrbc')
+        names.each { |bin| candidates << File.join(root, "#{base}-method-cache256", 'mrbc', 'default', 'bin', bin) }
       end
       candidates.find { |path| File.file?(path) } || candidates.first
     end

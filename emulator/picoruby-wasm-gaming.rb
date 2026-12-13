@@ -6,6 +6,7 @@
 # the Game adapter are added to the standard upstream WASM profile.
 project_root = File.expand_path('..', __dir__)
 require File.join(project_root, 'tools', 'runtime_profile.rb')
+require File.join(project_root, 'tools', 'build', 'mruby_host_compat.rb')
 
 MRuby::CrossBuild.new('picoruby-wasm') do |conf|
   conf.generate_package_json_from_template(
