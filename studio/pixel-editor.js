@@ -9,10 +9,11 @@
   };
 
   window.PixelArtEditor = class PixelArtEditor {
-    constructor(dialog, { onChange, onApply }) {
-      this.dialog = dialog;
+    constructor(root, { onChange, onApply, onClose }) {
+      this.root = root;
       this.onChange = onChange;
       this.onApply = onApply;
+      this.onClose = onClose;
       this.model = new PixelArtModel();
       this.sourceAssetName = null;
       this.tool = 'pencil';
@@ -24,12 +25,14 @@
       this.status = '';
       this.statusError = false;
       this.publishTimer = null;
-      this.$ = (id) => dialog.querySelector(`#pixel-${id}`);
+      this.$ = (id) => root.querySelector(`#pixel-${id}`);
       this.canvas = this.$('canvas');
       this.preview = this.$('preview');
       this.installEvents();
       this.load(null);
     }
+
+    isActive() { return !this.root.closest('[hidden]'); }
 
     rawName() { return this.model.name.trim().replace(/\.(png|raw)$/i, '') + '.raw'; }
     validName() { return /^[A-Za-z0-9][A-Za-z0-9._-]*\.raw$/.test(this.rawName()) && !this.rawName().includes('..'); }
@@ -55,9 +58,17 @@
 
     open(data) {
       if (data) this.load(data);
-      if (!this.dialog.open) this.dialog.showModal();
       this.render();
-      this.canvas.focus();
+    }
+
+    onShow() {
+      this.render();
+      this.canvas.focus({ preventScroll: true });
+    }
+
+    onHide() {
+      this.stop();
+      this.finishStroke();
     }
 
     message(text, error = false) {
@@ -101,7 +112,10 @@
       }), 0);
     }
 
-    close() { this.dialog.close(); }
+    close() {
+      this.onHide();
+      if (this.onClose) this.onClose();
+    }
     rename() {
       this.model.name = this.$('name').value;
       this.publish();
@@ -136,7 +150,6 @@
     rgbaColor() { return (parseInt(this.color.slice(1), 16) * 256 + 255) >>> 0; }
 
     installEvents() {
-      this.dialog.addEventListener('close', () => { this.stop(); this.finishStroke(); });
       this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
       this.canvas.addEventListener('pointerdown', (event) => {
         if (this.pointer || (event.button !== 0 && event.button !== 2)) return;
@@ -169,7 +182,9 @@
       }
       this.canvas.addEventListener('focus', () => this.renderDrawing());
       this.canvas.addEventListener('blur', () => this.renderDrawing());
-      this.dialog.addEventListener('keydown', (event) => this.keydown(event));
+      window.addEventListener('keydown', (event) => {
+        if (this.isActive()) this.keydown(event);
+      });
     }
 
     point(event) {
@@ -313,12 +328,12 @@
       if (this.model) this.renderPreview(this.model.selected);
     }
 
-    apply() {
+    async apply() {
       this.finishStroke();
       if (!this.validName()) { this.message(t('名前は英数字・ハイフン・アンダースコア・ドットで指定してください', 'Use letters, numbers, hyphens, underscores, or dots'), true); return; }
       try {
         const name = this.rawName();
-        this.onApply({ name, bytes: this.model.rawSheet(), pixelArt: this.serialize(), sourceAssetName: this.sourceAssetName });
+        await this.onApply({ name, bytes: this.model.rawSheet(), pixelArt: this.serialize(), sourceAssetName: this.sourceAssetName });
         this.sourceAssetName = name;
         this.onChange();
         this.render();
