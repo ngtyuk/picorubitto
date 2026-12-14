@@ -12,7 +12,7 @@
 | [APIリファレンス](api-reference.md) | `Game` APIの引数・戻り値・形式 |
 | [サンプル一覧](../examples/README.md) | 2D・3Dサンプルの操作とROM生成 |
 | [エミュレータ](../emulator/README.md) | ローカルゲームの検出、操作、確認ページ |
-| [Browser Studio](../studio/README.md) | コード・ドット絵の編集、コンパイル、SDカード用ZIP |
+| [Browser Studio](../studio/README.md) | コード・ドット絵の編集、コンパイル、SD用・Web用ZIP |
 
 ## エンジン開発者向け
 

@@ -20,6 +20,8 @@ Markedで表示します。本文の正本はMarkdownのまま管理します。
 | `studio/studio-bridge.js` | Workerとのコンパイル通信、IndexedDB、PNG変換、ZIP、iframeとの通信 |
 | `studio/pixel-editor.js`, `studio/pixel-art-model.js` | Pointer Capture、Canvas、アニメーション、TypedArrayの画素・履歴・RAW/PNG変換 |
 | `studio/runner-bridge.js` | 親画面との通信、MRBと素材の受け渡し |
+| `studio/web-export.js` | Web用ZIPに同梱するプレイヤーとWASMの取得、素材一覧の生成 |
+| `studio/player.rb`, `studio/player.js` | ZIP内の単独プレイヤー、MRBの起動、標準ゲームパッドの入力 |
 | `studio/key-config.js` | Studio共通のキー割り当て、競合時の入れ替え、ブラウザへの保存 |
 | `emulator/browser-bridge.js` | HTTPのディレクトリ一覧・ソース取得、ゲームの起動 |
 | `emulator/emulator.js` | ゲーム実行用のCanvas・音声・入力・保存バックエンド |
@@ -63,10 +65,12 @@ Rubyの制御テストは、WASMビルドと同じPicoRuby checkoutのFunicular�
 ruby tests/web/components_test.rb
 node --test tests/web/pixel-art-model.test.js
 node --test tests/web/key-config.test.js
+node --test tests/web/web-export.test.js
 ```
 
 ブラウザでは以下を確認します。
 
+- Web用ZIPを展開して別のフォルダで配信し、素材の読み込み、キーボード・ゲームパッドの併用と切断、画面ボタンを確認
 - Studioの構文チェック、エラー位置への移動、実行・再実行、素材追加、SD用ZIP、自動保存の復元
 - ドット絵の描画、Undo/Redo、コマ追加・複製・並べ替え・再生、PNG入出力、素材更新
 - 通常ゲームの切り替えと隣接ゲームの共有素材、2D・3Dサンプル、契約テストの緑画面

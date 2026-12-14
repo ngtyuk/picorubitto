@@ -116,7 +116,7 @@
   const AUDIO_MAX_VOICES = 4;
   const activeAudioSources = new Set();
   let audioPlaying = false;
-  const saveStoragePrefix = 'pico-ruby-gaming.save.';
+  const saveStoragePrefix = window.GAME_SAVE_PREFIX || 'pico-ruby-gaming.save.';
 
   function updateThreeDScaleMode() {
     threeDScale2x = threeDWidth * 2 === threeDViewport.width &&
@@ -4381,14 +4381,22 @@
     }
   }
 
-  function setButton(bit, pressed) {
-    if (pressed) {
-      if ((inputState & bit) === 0) pendingPressedState |= bit;
-      inputState |= bit;
-    } else {
-      if ((inputState & bit) !== 0) pendingReleasedState |= bit;
-      inputState &= ~bit;
-    }
+  const heldKeyboard = new Map();
+  const screenButtons = document.querySelectorAll('[data-button]');
+  let pointerState = 0;
+  let gamepadState = 0;
+
+  function updateInput() {
+    // Record edges on the combined mask, even for taps between Game.tick calls.
+    let next = pointerState | gamepadState;
+    for (const bit of heldKeyboard.values()) next |= bit;
+    if (next === inputState) return;
+    pendingPressedState |= next & ~inputState;
+    pendingReleasedState |= inputState & ~next;
+    inputState = next;
+    screenButtons.forEach(element => {
+      element.classList.toggle('pressed', !!(next & buttons[element.dataset.button]));
+    });
   }
 
   function beginInputFrame() {
@@ -4450,13 +4458,13 @@
     const press = (event) => {
       event.preventDefault();
       unlockAudio();
-      setButton(bit, true);
-      element.classList.add('pressed');
+      pointerState |= bit;
+      updateInput();
     };
     const release = (event) => {
       event.preventDefault();
-      setButton(bit, false);
-      element.classList.remove('pressed');
+      pointerState &= ~bit;
+      updateInput();
     };
     element.addEventListener('pointerdown', press);
     element.addEventListener('pointerup', release);
@@ -4464,12 +4472,18 @@
     element.addEventListener('pointerleave', release);
   }
 
-  document.querySelectorAll('[data-button]').forEach(bindButton);
+  screenButtons.forEach(bindButton);
+  if (window.GamePlayer) {
+    canvas.addEventListener('pointerdown', unlockAudio);
+    window.GamePlayer.watchGamepad(buttons, mask => {
+      gamepadState = mask;
+      updateInput();
+    });
+  }
   function keyboardButton(key) {
     if (window.StudioKeys) return buttons[window.StudioKeys.buttonForKey(key)];
     return keys.get(key);
   }
-  const heldKeyboard = new Map();
   window.addEventListener('keydown', (event) => {
     if (event.target.id === 'audio-dial') return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -4478,7 +4492,7 @@
     heldKeyboard.set(event.code || event.key, bit);
     event.preventDefault();
     unlockAudio();
-    setButton(bit, true);
+    updateInput();
   });
   window.addEventListener('keyup', (event) => {
     const id = event.code || event.key;
@@ -4486,17 +4500,17 @@
     if (!bit) return;
     heldKeyboard.delete(id);
     if (event.target.id !== 'audio-dial') event.preventDefault();
-    if (![...heldKeyboard.values()].includes(bit)) setButton(bit, false);
+    updateInput();
   });
   window.addEventListener('blur', () => {
     heldKeyboard.clear();
-    pendingReleasedState |= inputState;
-    inputState = 0;
+    pointerState = gamepadState = 0;
+    updateInput();
   });
 
   const assetPaths = window.GAME_ASSETS || [];
   const ready = Promise.all(assetPaths.map(loadAsset)).then(() => {
-    setStatus('準備完了', false);
+    setStatus(window.StudioI18n?.t('準備完了', 'Ready') || '準備完了', false);
   }).catch((error) => {
     if (window.GameSystemScreen) window.GameSystemScreen.error('LOAD');
     else setStatus(`アセット読み込みエラー: ${error.message}`, true);

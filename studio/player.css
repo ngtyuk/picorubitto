@@ -1,0 +1,22 @@
+.shell { width: min(100%, 1140px); }
+.player-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.player-heading h1 { margin: 0; }
+.player-heading a { flex: none; font-size: 13px; }
+.player-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(376px, 1fr); gap: 36px; align-items: center; }
+.machine { margin: 0; }
+#screen { max-width: 640px; height: auto; box-sizing: content-box; width: calc(100% - 8px); }
+.controls { margin-bottom: 20px; }
+.instructions { max-width: 420px; margin: auto; border-top: 2px solid var(--shadow); font-size: 12px; line-height: 1.65; }
+.instructions h2 { margin: 14px 0 4px; font-size: 14px; }
+.instructions p { margin: 4px 0; }
+#pad-status { color: var(--green); font-weight: 700; }
+@media (max-width: 900px) {
+  .shell { max-width: 744px; padding-block: 20px; }
+  .player-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+}
+@media (max-width: 380px) {
+  #screen { image-rendering: auto; }
+  .dpad { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); }
+  .dpad button { width: 30px; height: 30px; }
+  .system-buttons button { width: 36px; }
+}

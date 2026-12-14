@@ -71,7 +71,9 @@ try {
   const manifest = await fetch(new URL('../emulator/picoruby/version.json', import.meta.url), { cache: 'no-store' });
   if (!manifest.ok) throw new Error(uiText('workflow.rb studio でWASMを生成してください', 'Run workflow.rb studio to build WebAssembly'));
   window.GamingWeb.version = await manifest.json();
-  const pageScripts = page === 'studio'
+  const pageScripts = page === 'player'
+    ? ['emulator/system-screen.js', 'studio/player.js']
+    : page === 'studio'
     ? ['vendor/prism/prism-core.min.js', 'vendor/prism/prism-clike.min.js', 'vendor/prism/prism-ruby.min.js',
        'pixel-art-model.js', 'pixel-editor.js', 'key-config.js', 'studio-bridge.js']
     : page === 'runner' ? ['../emulator/system-screen.js', 'key-config.js', 'runner-bridge.js']

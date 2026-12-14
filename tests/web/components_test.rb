@@ -14,6 +14,7 @@ $LOAD_PATH.unshift(framework)
 %w[0_tags version environment_inquirer funicular debug styles vdom differ runtime view_context component].each { |name| require name }
 require_relative '../../web/components'
 require_relative '../../studio/studio'
+require_relative '../../studio/player'
 require_relative '../../emulator/shell'
 
 class BrowserResult
@@ -29,7 +30,7 @@ class BrowserResult
 end
 
 class BrowserFixture
-  attr_accessor :source, :result, :on_await
+  attr_accessor :source, :result, :on_await, :web_result
   attr_reader :launches, :downloads, :compiles, :saved_log
 
   def initialize
@@ -59,6 +60,11 @@ class BrowserFixture
   def downloadZip
     @downloads += 1
     2
+  end
+
+  def downloadWebZip
+    @downloads += 1
+    BrowserResult.new(@web_result || { 'ok' => true })
   end
 
   def downloadRuntimeLog(content)
@@ -197,7 +203,39 @@ class WebComponentsTest < Minitest::Test
     studio = StudioUnderTest.new
     studio.bridge.result = { 'ok' => false, 'diagnostics' => [] }
     studio.download
+    studio.download(true)
     assert_equal 0, studio.bridge.downloads
+  end
+
+  def test_web_export_reuses_the_sd_build_without_starting_the_preview
+    PlayerComponent.validate_dsl_conflicts!
+    studio = StudioUnderTest.new
+    studio.download
+    studio.download(true)
+    assert_equal ['build'], studio.bridge.compiles
+    assert_equal 2, studio.bridge.downloads
+    assert_equal 0, studio.bridge.launches
+    assert_equal '待機中', studio.state[:ui]['preview']
+    assert_includes studio.state[:ui]['diagnostics'].first['message'], 'index.html'
+  end
+
+  def test_web_export_rejects_an_edit_during_compilation
+    studio = StudioUnderTest.new
+    studio.bridge.on_await = -> { studio.bridge.source = 'Game.tick(30)' }
+    studio.download(true)
+    assert_equal 0, studio.bridge.downloads
+    assert_equal 'error', studio.state[:ui]['diagnostics'].first['severity']
+  end
+
+  def test_web_export_failure_allows_retry
+    studio = StudioUnderTest.new
+    studio.bridge.web_result = { 'ok' => false, 'message' => 'missing player.js' }
+    studio.download(true)
+    assert_equal false, studio.state[:ui]['busy']
+    assert_equal 'missing player.js', studio.state[:ui]['diagnostics'].first['message']
+    studio.bridge.web_result = nil
+    studio.download(true)
+    assert_equal 'ok', studio.state[:ui]['kind']
   end
 
   def test_asset_discovery_handles_static_names_and_skips_interpolation

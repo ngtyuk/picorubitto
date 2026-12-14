@@ -295,16 +295,42 @@ function createStudioBridge() {
     return output;
   }
 
-  function downloadZip() {
-    if (!state.lastBuild) return 0;
+  function gameEntries(assets) {
     const entries = [{ name: 'game.mrb', bytes: state.lastBuild.bytes }];
-    [...state.assets.values()].sort((a, b) => a.name.localeCompare(b.name)).forEach((asset) => entries.push({ name: `assets/${asset.name}`, bytes: asset.bytes }));
+    for (const asset of assets) entries.push({ name: `assets/${asset.name}`, bytes: asset.bytes });
+    return entries;
+  }
+
+  function saveZip(entries, filename) {
     const blob = new Blob([makeZip(entries)], { type: 'application/zip' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = `${slugify(state.projectName)}-sd-card.zip`; link.click();
+    link.href = url; link.download = filename; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return entries.length;
+  }
+
+  function downloadZip() {
+    if (!state.lastBuild) return 0;
+    const assets = [...state.assets.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return saveZip(gameEntries(assets), `${slugify(state.projectName)}-sd-card.zip`);
+  }
+
+  async function downloadWebZip() {
+    try {
+      // Snapshot the same game and assets before fetching the player files.
+      const title = state.projectName.trim() || 'my-game';
+      const assets = [...state.assets.values()];
+      const entries = gameEntries(assets);
+      const names = assets.map(asset => asset.name);
+      if (!names.every(safeAssetName)) throw new Error(t('素材名を確認してください', 'Check asset names'));
+      const { playerEntries } = await import(window.GamingWeb.resource('web-export.js'));
+      entries.push(...await playerEntries(title, names));
+      saveZip(entries, `${slugify(title)}-web.zip`);
+      return JSON.stringify({ ok: true });
+    } catch (error) {
+      return JSON.stringify({ ok: false, message: t(`Web用ZIPを作成できません: ${error.message}`, `Could not create web ZIP: ${error.message}`) });
+    }
   }
 
   function downloadRuntimeLog(content) {
@@ -403,10 +429,14 @@ function createStudioBridge() {
   new ResizeObserver(syncEditorScroll).observe(editor);
   editor.addEventListener('click', updateEditorDecorations);
   editor.addEventListener('keyup', updateEditorDecorations);
+  // Keep the title current even when the VM is busy compiling or exporting.
+  projectNameInput.addEventListener('input', () => {
+    state.projectName = projectNameInput.value;
+    scheduleSave();
+  });
   Object.assign(window.StudioBridge, {
     pixel: pixelEditor,
     editSource: invalidateBuild,
-    projectName(value) { state.projectName = value; scheduleSave(); },
     cancelCheck() { clearTimeout(state.checkTimer); },
     source() { return editor.value; },
     assetListJson() { return JSON.stringify(assetList()); },
@@ -424,6 +454,7 @@ function createStudioBridge() {
     },
     launch() { if (state.lastBuild) launchPreview(state.lastBuild.bytes); },
     downloadZip,
+    downloadWebZip,
     downloadRuntimeLog,
     goToLocation,
     openColorTool() { releaseKeys(); updateColor(colorHex.value.trim()); if (!colorDialog.open) colorDialog.showModal(); },
