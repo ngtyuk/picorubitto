@@ -1,22 +1,43 @@
-.shell { width: min(100%, 1140px); }
-.player-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.player-heading h1 { margin: 0; }
+.shell {
+  /* Reserve room below the 4:3 screen for all three rows of buttons. */
+  --screen-width: clamp(320px, (100svh - 400px) * 4 / 3, 640px);
+  width: min(100%, var(--screen-width) + 78px);
+  padding: 16px;
+}
+.player-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.player-heading h1 { margin: 0; font-size: clamp(20px, 3svh, 26px); }
 .player-heading a { flex: none; font-size: 13px; }
-.player-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(376px, 1fr); gap: 36px; align-items: center; }
-.machine { margin: 0; }
+.machine { margin: 0 auto 22px; padding: 14px 16px 10px; }
+.status-row { margin-top: 10px; }
 #screen { max-width: 640px; height: auto; box-sizing: content-box; width: calc(100% - 8px); }
-.controls { margin-bottom: 20px; }
+
+.controls {
+  --key: clamp(38px, 5.3svh, 46px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "l r" "dpad actions" "system system";
+  justify-items: center;
+  gap: 12px 0;
+  max-width: 600px;
+  padding: 0;
+  margin-bottom: 24px;
+}
+.shoulder-buttons button { position: static; width: 92px; height: 34px; font-size: 15px; }
+.shoulder-buttons [data-button="L"] { grid-area: l; }
+.shoulder-buttons [data-button="R"] { grid-area: r; }
+.dpad { grid-area: dpad; grid-template: repeat(3, var(--key)) / repeat(3, var(--key)); }
+.dpad button { width: var(--key); height: var(--key); }
+.action-buttons { grid-area: actions; gap: 14px; }
+.action-buttons button { width: calc(var(--key) + 10px); height: calc(var(--key) + 10px); font-size: 20px; }
+.action-buttons .button-a { margin-top: 0; }
+.system-buttons { grid-area: system; gap: 14px; }
+.system-buttons button { width: 76px; height: 32px; font-size: 12px; }
+
 .instructions { max-width: 420px; margin: auto; border-top: 2px solid var(--shadow); font-size: 12px; line-height: 1.65; }
 .instructions h2 { margin: 14px 0 4px; font-size: 14px; }
 .instructions p { margin: 4px 0; }
 #pad-status { color: var(--green); font-weight: 700; }
-@media (max-width: 900px) {
-  .shell { max-width: 744px; padding-block: 20px; }
-  .player-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-}
-@media (max-width: 380px) {
+@media (max-width: 400px) {
   #screen { image-rendering: auto; }
-  .dpad { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); }
-  .dpad button { width: 30px; height: 30px; }
-  .system-buttons button { width: 36px; }
+  .controls { --key: clamp(32px, 11vw, 42px); }
 }
