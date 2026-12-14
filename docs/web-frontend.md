@@ -27,6 +27,8 @@ Markedで表示します。本文の正本はMarkdownのまま管理します。
 | `studio/model3d-editor.js`, `studio/model3d-model.js` | 頂点ハンドル操作・辺接続・面張り・面塗り・裏面表示・平行投影対応の3Dメッシュエディタ、`Game::ThreeD::Model`のRubyコード生成 |
 | `studio/bgm-editor.js`, `studio/bgm-model.js`, `studio/bgm-synth.js` | 可視領域仮想スクロールCanvas・CSSプレイヘッド、Web Audioシンセ・スケジューラ、8-bitモノラルWAV生成 |
 | `studio/runner-bridge.js` | 親画面との通信、MRBと素材の受け渡し |
+| `studio/web-export.js` | Web用ZIPに同梱するプレイヤーとWASMの取得、素材一覧の生成 |
+| `studio/player.rb`, `studio/player.js` | ZIP内の単独プレイヤー、MRBの起動、標準ゲームパッドの入力 |
 | `studio/key-config.js` | Studio共通のキー割り当て、競合時の入れ替え、ブラウザへの保存 |
 | `emulator/browser-bridge.js` | HTTPのディレクトリ一覧・ソース取得、ゲームの起動 |
 | `emulator/emulator.js` | ゲーム実行用のCanvas・音声・入力・保存バックエンド |
@@ -72,10 +74,12 @@ node --test tests/web/pixel-art-model.test.js
 node --test tests/web/model3d-model.test.js
 node --test tests/web/bgm-model.test.js
 node --test tests/web/key-config.test.js
+node --test tests/web/web-export.test.js
 ```
 
 ブラウザでは以下を確認します。
 
+- Web用ZIPを展開して別のフォルダで配信し、素材の読み込み、キーボード・ゲームパッドの併用と切断、画面ボタンを確認
 - Studioの構文チェック、エラー位置への移動、実行・再実行、素材追加、SD用ZIP、自動保存の復元
 - 「コード」「ドット絵」「3Dモデル」「BGM」タブの切り替えと再編集の導線
 - ドット絵の描画、RGB565の変換とコピー、Undo/Redo、コマ追加・複製・並べ替え・再生、PNG入出力、素材更新

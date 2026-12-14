@@ -7,8 +7,12 @@ Write games in Ruby using the same `Game` API on RP2350 hardware and in a web
 browser through WebAssembly.
 
 The project includes a game engine, firmware, a browser emulator, and Browser
-Studio for editing Ruby, creating pixel art, and exporting games to a microSD
-card. PicoRuby itself is built from a separate dependency checkout.
+Studio for editing Ruby, creating pixel art, and exporting games for microSD
+or the web. PicoRuby itself is built from a separate dependency checkout.
+
+Choose **Web ZIP** in Studio and extract the archive to a static HTTPS site.
+Keep all files together, including `index.html`. Players can use the keyboard,
+a standard gamepad, or the on-screen buttons.
 
 ## Try PicoRubitto Studio
 
