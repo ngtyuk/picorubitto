@@ -7,12 +7,14 @@
 共通の`Game` APIを使います。
 
 ゲームエンジン、ファームウェア、ブラウザエミュレータに加え、Ruby・ドット絵の編集と
-microSD用ゲーム出力ができるBrowser Studioを含みます。PicoRuby本体は別の依存checkout
+microSD用・Web用のゲーム出力ができるBrowser Studioを含みます。PicoRuby本体は別の依存checkout
 からビルドします。
 
 ## PicoRubitto Studioを試す
 
 [PicoRubitto Studioを開く](https://picorubitto.ngt-y.uk/)と、ブラウザでゲームを作って実行できます。
+「Web用ZIP」を展開して[静的サイトに配置](studio/README.md#webで遊べる形に書き出す)すると、
+キーボード、標準ゲームパッド、画面ボタンで遊べます。
 
 - 320×240・RGB565の画面、スプライト、テクスチャ、ビットマップフォント
 - 十字キー、A/B、L/R、START/SELECT

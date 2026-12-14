@@ -32,7 +32,9 @@ class StudioComponent < GamingComponent
   def update_view(values)
     # Asset imports can finish while other asynchronous UI updates are pending.
     # Always render the current bridge state instead of an older event snapshot.
-    values = values.merge('assets' => JSON.parse(bridge.assetListJson.to_s)) if JS.respond_to?(:global)
+    if JS.respond_to?(:global)
+      values = values.merge('assets' => JSON.parse(bridge.assetListJson.to_s), 'ready' => bridge.projectLoaded == true)
+    end
     patch(ui: state[:ui].merge(values))
   end
 
@@ -101,7 +103,9 @@ class StudioComponent < GamingComponent
     return false if @busy
     bridge.cancelCheck
     @busy = true
-    update_view('busy' => true, 'build' => translate_ui('ビルド中', 'Building'), 'kind' => '', 'preview' => translate_ui('ビルド中…', 'Building…'))
+    status = { 'busy' => true, 'build' => translate_ui('ビルド中', 'Building'), 'kind' => '' }
+    status['preview'] = translate_ui('ビルド中…', 'Building…') if run
+    update_view(status)
     begin
       result = JSON.parse(bridge.compile('build').await.to_s)
       unless result['ok']
@@ -129,11 +133,33 @@ class StudioComponent < GamingComponent
     end
   end
 
-  def download
+  def download(web = false)
     return if @busy
     return unless bridge.builtCurrent == true || build(false)
-    count = bridge.downloadZip.to_i
-    diagnostics(@asset_errors, translate_ui("ZIPを保存 · #{count}ファイル", "ZIP saved · #{count} files")) if count > 0
+    unless bridge.builtCurrent == true
+      diagnostics([{ 'severity' => 'error', 'message' => translate_ui('コードが変更されました。もう一度書き出してください。', 'Code changed. Please export again.') }])
+      return
+    end
+    unless web
+      count = bridge.downloadZip.to_i
+      diagnostics(@asset_errors, translate_ui("ZIPを保存 · #{count}ファイル", "ZIP saved · #{count} files")) if count > 0
+      return
+    end
+    @busy = true
+    update_view('busy' => true, 'build' => translate_ui('Web用ZIPを作成中…', 'Preparing web ZIP…'), 'kind' => '')
+    begin
+      result = JSON.parse(bridge.downloadWebZip.await.to_s)
+      if result['ok']
+        update_view('build' => translate_ui('Web用ZIPを保存', 'Web ZIP saved'), 'kind' => 'ok')
+        diagnostics(@asset_errors, translate_ui('ZIPを展開し、index.htmlと同じ階層のファイルとフォルダをすべてWebサーバーに配置してください。', 'Extract the ZIP and upload index.html and all accompanying files and folders to your web server.'))
+      else
+        update_view('build' => translate_ui('書き出しエラー', 'Export failed'), 'kind' => 'error')
+        diagnostics([{ 'severity' => 'error', 'message' => result['message'] }])
+      end
+    ensure
+      @busy = false
+      update_view('busy' => false)
+    end
   end
 
   def render_assets
@@ -195,12 +221,13 @@ class StudioComponent < GamingComponent
           tag(:a, { "href" => "docs.html", "class" => "docs-link", "target" => "_blank", "rel" => "noopener" }) { translate_ui('ドキュメント', 'Docs') }
         end
         tag(:div, { "class" => "toolbar", "aria-label" => translate_ui('プロジェクト操作', 'Project actions') }) do
-          tag(:input, { "id" => "project-name", "class" => "project-name", "value" => "my-game", "aria-label" => translate_ui('プロジェクト名', 'Project name'), oninput: ->(event) { bridge.projectName(event.target[:value].to_s) } })
+          tag(:input, { "id" => "project-name", "class" => "project-name", "value" => "my-game", "aria-label" => translate_ui('プロジェクト名', 'Project name') })
           tag(:button, { "id" => "new-project", "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.newProject } }) { translate_ui('新規', 'New') }
           tag(:button, { "id" => "import-source", "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.openSource } }) { translate_ui('開く', 'Open') }
           tag(:button, { "id" => "open-samples", "class" => "button button-quiet", "type" => "button", onclick: -> { show_samples } }) { translate_ui('サンプルゲーム', 'Sample games') }
           tag(:input, { "id" => "source-file", "type" => "file", "accept" => ".rb,text/plain", "hidden" => true, onchange: -> { bridge.importSource } })
-          tag(:button, { "id" => "download-zip", disabled: state[:ui]["busy"], "class" => "button button-accent", "type" => "button", onclick: -> { download } }) { translate_ui('書き出す', 'Export') }
+          tag(:button, { "id" => "download-zip", disabled: state[:ui]["busy"] || !state[:ui]['ready'], "class" => "button button-accent", "type" => "button", onclick: -> { download } }) { translate_ui('SD用ZIP', 'SD ZIP') }
+          tag(:button, { "id" => "download-web-zip", disabled: state[:ui]["busy"] || !state[:ui]['ready'], "class" => "button button-accent", "type" => "button", onclick: -> { download(true) } }) { translate_ui('Web用ZIP', 'Web ZIP') }
           tag(:button, { "id" => "change-language", disabled: !state[:ui]['ready'], "class" => "button button-quiet", "type" => "button", "aria-label" => translate_ui('英語に切り替え', 'Switch to Japanese'), onclick: -> { bridge.changeLanguage } }) { translate_ui('English', '日本語') }
         end
       end
