@@ -40,6 +40,11 @@
   }
   window.RunnerBrowser = {
     ready() { localizeStatus(); refreshKeys(); send('studio-ready'); },
+    watchGamepad(listener) {
+      // The same-origin Studio owns polling and can mute input during capture.
+      const unsubscribe = parent.GamepadInput?.subscribe(listener);
+      window.addEventListener('pagehide', event => { if (!event.persisted) unsubscribe?.(); });
+    },
     requestRun() { send('studio-request-run'); },
     gameOutput(message) {
       outputLines.push(message);

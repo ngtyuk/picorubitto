@@ -96,6 +96,8 @@ class EmulatorComponent < GamingComponent
       end
       controls if ['local', '2d'].include?(page)
       tag(:p, class: 'key-help') { help }
+      gamepad_settings_button
+      gamepad_settings_dialog
       tag(:nav, class: 'page-nav', 'aria-label' => 'ページ') do
         if page == 'local'
           tag(:a, href: '2d-example.html') { '2Dサンプル' }
