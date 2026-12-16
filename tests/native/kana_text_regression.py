@@ -26,7 +26,8 @@ a = js.index('  function kanjiGlyph('); b = js.index('\n  }', js.index('  functi
 node = '''const fs = require('fs');\nlet buffer; let context = {fillStyle: '', fillRect(x,y,w,h) { for(let dy=0;dy<h;dy++) for(let dx=0;dx<w;dx++) if(x+dx>=0&&x+dx<320&&y+dy>=0&&y+dy<240) buffer[(y+dy)*320+x+dx]=1; }};\nfunction beforeCanvasDraw() {}\nfunction rgb565ToRgb() { return [255,255,255]; }\n''' + js[start:end] + '\n' + js[a:b] + '''\nfor (const [s,x,y] of JSON.parse(fs.readFileSync(0,'utf8'))) { buffer=Buffer.alloc(320*240); drawText(x,y,s,65535); console.log(buffer.toString('base64')); }\n'''
 header = (root / 'include/game_kana_font.h').read_text()
 characters = [chr(int(value, 16)) for value in re.findall(r'^  \{0x([0-9a-f]+),', header, re.MULTILINE)]
-assert len(characters) == 178 and len(set(characters)) == 178
+assert len(characters) == 409 and len(set(characters)) == 409
+assert [ord(c) for c in characters] == sorted(ord(c) for c in characters)
 kanji_header = (root / 'include/game_kanji_font.h').read_text()
 entries = re.findall(r'^  \{0x([0-9a-f]+), \{([^}]+)\}\}', kanji_header, re.MULTILINE)
 assert len(entries) == 6355
@@ -46,7 +47,17 @@ assert packed == b''.join(code.to_bytes(2, 'big') + b''.join(row.to_bytes(2, 'bi
 cases = [(character, 8, 8) for character in characters if character != '　']
 cases += [(chr(code), 8, 8) for code, _ in kanji[::137]]
 cases += [(chr(codepoint), 8, 8) for codepoint in range(33, 127)]
-cases += [('あいうえお カタカナ がぱっゃー！？「。」', 4, 4), ('Aあz😀漢字B', 0, 20), ('漢字表示左端', -7, -4), ('山川海空', 305, 233), ('かきくけこ', -7, -4), ('アイウエオ', 305, 233), ('ぁぃぅぇぉゔヷヺ', 7, 40)]
+cases += [
+    ('あいうえお カタカナ がぱっゃー！？「。」', 4, 4),
+    ('【武器】←→★♥♪×①─＆々…', 4, 24),
+    ('０１２ＡＢＣ＋－／〜℃№', 4, 40),
+    ('Aあz😀漢字B', 0, 20),
+    ('漢字表示左端', -7, -4),
+    ('山川海空', 305, 233),
+    ('かきくけこ', -7, -4),
+    ('アイウエオ', 305, 233),
+    ('ぁぃぅぇぉゔヷヺ', 7, 40),
+]
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp); (tmp/'test.c').write_text(harness); (tmp/'test.js').write_text(node)
     subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I'+str(root/'include'), str(tmp/'test.c'), '-o', str(tmp/'test.dylib')], check=True)
@@ -72,6 +83,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert picture('𠮷'.encode()) == picture(b'?')
     assert picture('😀'.encode()) == picture(b'?')
     assert picture('あ'.encode()) != picture(b'?')
+    for sym in ['←', '→', '【', '】', '★', '♥', '♪', '×', '①', '─', '＆', '々', '…', '〜', 'Ａ']:
+        assert picture(sym.encode()) != picture(b'?'), f'unexpected fallback for {sym}'
     assert picture(b'a') != picture(b'A')
     assert picture(b'3') != picture(b'?')
     assert picture(b'!') != picture(b'?')
