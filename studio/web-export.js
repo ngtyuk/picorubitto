@@ -1,7 +1,7 @@
 // Preserve the paths used by web/boot.js, including its import.meta.url lookups.
 const files = [
   'studio/player.html', 'studio/player.rb', 'studio/player.js', 'studio/player.css', 'studio/i18n.js',
-  'web/boot.js', 'web/components.rb', 'web/start.rb', 'web/picorubitto-favicon-shell.svg',
+  'web/boot.js', 'web/components.rb', 'web/gamepad.js', 'web/start.rb', 'web/picorubitto-favicon-shell.svg',
   'emulator/emulator.js', 'emulator/game_adapter.rb', 'emulator/system-screen.js',
   'emulator/emulator.css', 'emulator/theme.css', 'emulator/picoruby/version.json',
   'emulator/picoruby/picoruby.js', 'emulator/picoruby/picoruby.wasm',

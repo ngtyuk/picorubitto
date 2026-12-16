@@ -64,6 +64,7 @@ window.GamingWeb = {
     }
   },
   ready() {
+    window.GamepadInput?.setup();
     document.getElementById('boot-status').hidden = true;
   }
 };
@@ -72,6 +73,9 @@ try {
   const manifest = await fetch(new URL('../emulator/picoruby/version.json', import.meta.url), { cache: 'no-store' });
   if (!manifest.ok) throw new Error(uiText('workflow.rb studio でWASMを生成してください', 'Run workflow.rb studio to build WebAssembly'));
   window.GamingWeb.version = await manifest.json();
+  if (['studio', 'player', 'local', '2d', '3d', 'contract'].includes(page)) {
+    await window.GamingWeb.loadScript(new URL('gamepad.js', import.meta.url).href);
+  }
   const pageScripts = page === 'player'
     ? ['emulator/system-screen.js', 'studio/player.js']
     : page === 'studio'

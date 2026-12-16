@@ -4473,19 +4473,20 @@
   }
 
   screenButtons.forEach(bindButton);
-  if (window.GamePlayer) {
-    canvas.addEventListener('pointerdown', unlockAudio);
-    window.GamePlayer.watchGamepad(buttons, mask => {
-      gamepadState = mask;
-      updateInput();
-    });
-  }
+  canvas.addEventListener('pointerdown', unlockAudio);
+  const onGamepadChange = actions => {
+    gamepadState = actions.reduce((mask, action) => mask | buttons[action], 0);
+    updateInput();
+  };
+  if (window.RunnerBrowser) window.RunnerBrowser.watchGamepad(onGamepadChange);
+  else window.GamepadInput?.subscribe(onGamepadChange);
   function keyboardButton(key) {
     if (window.StudioKeys) return buttons[window.StudioKeys.buttonForKey(key)];
     return keys.get(key);
   }
   window.addEventListener('keydown', (event) => {
-    if (event.target.id === 'audio-dial') return;
+    if (event.target.id === 'audio-dial' || event.target.closest?.('#gamepad-dialog')) return;
+    if (event.target.id === 'open-gamepad-config' && (event.key === 'Enter' || event.key === ' ')) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const bit = keyboardButton(event.key);
     if (!bit) return;
@@ -4502,11 +4503,13 @@
     if (event.target.id !== 'audio-dial') event.preventDefault();
     updateInput();
   });
-  window.addEventListener('blur', () => {
+  function releaseLocalInput() {
     heldKeyboard.clear();
-    pointerState = gamepadState = 0;
+    pointerState = 0;
     updateInput();
-  });
+  }
+  window.addEventListener('blur', releaseLocalInput);
+  window.addEventListener('gamepad-settings-open', releaseLocalInput);
 
   const assetPaths = window.GAME_ASSETS || [];
   const ready = Promise.all(assetPaths.map(loadAsset)).then(() => {

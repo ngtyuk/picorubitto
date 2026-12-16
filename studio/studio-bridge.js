@@ -553,7 +553,7 @@ function createStudioBridge() {
   }, true);
   window.addEventListener('keydown', (event) => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target?.matches?.('button, a')) return;
-    if (keyDialog.open || sampleDialog.open || isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey || !window.StudioKeys.buttonForKey(event.key)) return;
+    if (document.querySelector('dialog[open]') || isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey || !window.StudioKeys.buttonForKey(event.key)) return;
     event.preventDefault();
     const key = window.StudioKeys.normalize(event.key);
     heldKeys.set(event.code || key, key);
@@ -568,6 +568,7 @@ function createStudioBridge() {
     runner.contentWindow?.postMessage({ type: 'studio-key', action: 'keyup', key }, location.origin);
   });
   window.addEventListener('blur', releaseKeys);
+  window.addEventListener('gamepad-settings-open', releaseKeys);
   window.addEventListener('storage', (event) => {
     if (event.key !== window.StudioKeys.storageKey) return;
     releaseKeys();

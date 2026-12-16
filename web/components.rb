@@ -58,4 +58,34 @@ class GamingComponent < Funicular::Component
       tag(:input, id: 'audio-dial', type: 'range', min: '0', max: '4095', value: '4095')
     end
   end
+
+  def gamepad_settings_button
+    tag(:button, id: 'open-gamepad-config', class: 'gamepad-button', type: 'button', 'aria-haspopup' => 'dialog') do
+      translate_ui('コントローラー設定', 'Controller settings')
+    end
+  end
+
+  def gamepad_settings_dialog
+    tag(:dialog, id: 'gamepad-dialog', class: 'gamepad-dialog', 'aria-labelledby' => 'gamepad-title') do
+      tag(:header) do
+        tag(:h2, id: 'gamepad-title') { translate_ui('コントローラー設定', 'Controller settings') }
+        tag(:button, id: 'close-gamepad-config', class: 'gamepad-button', type: 'button') { translate_ui('閉じる', 'Close') }
+      end
+      tag(:div, class: 'gamepad-dialog-body') do
+        tag(:p, id: 'gamepad-connection', role: 'status')
+        tag(:p) { translate_ui('操作を選んで、ボタンを押すかスティックを倒してください。', 'Select an action, then press a button or move a stick.') }
+        tag(:div, class: 'gamepad-grid') do
+          [['UP', '↑'], ['DOWN', '↓'], ['LEFT', '←'], ['RIGHT', '→'], ['A', 'A'], ['B', 'B'], ['L', 'L'], ['R', 'R'], ['SELECT', 'SELECT'], ['START', 'START']].each do |action, label|
+            tag(:button, class: 'gamepad-button gamepad-binding', type: 'button', 'data-pad-action' => action,
+                         'aria-label' => action, 'aria-describedby' => "gamepad-value-#{action}") do
+              tag(:span) { label }
+              tag(:span, id: "gamepad-value-#{action}", class: 'gamepad-value')
+            end
+          end
+        end
+        tag(:p, id: 'gamepad-feedback', role: 'status')
+        tag(:button, id: 'reset-gamepad-config', class: 'gamepad-button', type: 'button') { translate_ui('初期設定に戻す', 'Restore defaults') }
+      end
+    end
+  end
 end

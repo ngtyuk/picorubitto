@@ -286,6 +286,7 @@ class StudioComponent < GamingComponent
             end
             tag(:div, { "class" => "preview-actions" }) do
               tag(:button, { "id" => "open-key-config", "class" => "button button-quiet", "type" => "button", onclick: -> { bridge.showKeyConfig } }) { translate_ui('キー設定', 'Key settings') }
+              gamepad_settings_button
               tag(:button, { "id" => "build-run", disabled: state[:ui]["busy"], "class" => "button button-primary", "type" => "button", onclick: -> { run_game } }) { translate_ui('実行', 'Run') }
             end
           end
@@ -333,6 +334,7 @@ class StudioComponent < GamingComponent
           end
         end
       end
+      gamepad_settings_dialog
       tag(:dialog, { "id" => "key-dialog", "class" => "sample-dialog key-dialog", "aria-labelledby" => "key-title" }) do
         tag(:header, { "class" => "panel-heading" }) do
           tag(:h2, { "id" => "key-title" }) { translate_ui('キー設定', 'Key settings') }

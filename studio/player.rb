@@ -25,13 +25,12 @@ class PlayerComponent < GamingComponent
             tag(:h2) { translate_ui('キーボード', 'Keyboard') }
             tag(:p) { translate_ui('矢印で移動', 'Arrow keys to move') + ' · Z / X → A / B · Q / E → L / R' }
             tag(:p) { 'O → SELECT · P → START' }
-            tag(:h2) { translate_ui('ゲームパッド', 'Gamepad') }
-            tag(:p, id: 'pad-status', role: 'status')
-            tag(:p) { translate_ui('十字キー・左スティックで移動。右側の下ボタンがA、右ボタンがBです。', 'Move with the D-pad or left stick. The bottom face button is A and the right one is B.') }
+            gamepad_settings_button
             tag(:p) { translate_ui('音が出ないときはゲーム画面をクリックしてください。', 'Click the game screen to enable sound.') }
           end
         end
       end
+      gamepad_settings_dialog
     end
   end
 end
