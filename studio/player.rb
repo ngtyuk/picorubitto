@@ -27,6 +27,11 @@ class PlayerComponent < GamingComponent
             tag(:p) { 'O → SELECT · P → START' }
             gamepad_settings_button
             tag(:p) { translate_ui('音が出ないときはゲーム画面をクリックしてください。', 'Click the game screen to enable sound.') }
+            tag(:p, class: 'player-licenses') do
+              tag(:a, href: 'LICENSE', target: '_blank', rel: 'noreferrer') { 'MIT License' }
+              tag(:span) { ' · ' }
+              tag(:a, href: 'THIRD-PARTY-LICENSES.txt', target: '_blank', rel: 'noreferrer') { translate_ui('サードパーティライセンス', 'Third-party licenses') }
+            end
           end
         end
       end

@@ -219,6 +219,7 @@ class StudioComponent < GamingComponent
           brand('https://github.com/ngtyuk/picorubitto')
           tag(:h1) { tag(:a, { "href" => "./" }) { "Studio" } }
           tag(:a, { "href" => "docs.html", "class" => "docs-link", "target" => "_blank", "rel" => "noopener" }) { translate_ui('ドキュメント', 'Docs') }
+          tag(:a, { "href" => "../THIRD-PARTY-LICENSES.txt", "class" => "docs-link", "target" => "_blank", "rel" => "noopener" }) { translate_ui('ライセンス', 'Licenses') }
         end
         tag(:div, { "class" => "toolbar", "aria-label" => translate_ui('プロジェクト操作', 'Project actions') }) do
           tag(:input, { "id" => "project-name", "class" => "project-name", "value" => "my-game", "aria-label" => translate_ui('プロジェクト名', 'Project name') })

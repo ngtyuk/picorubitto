@@ -89,16 +89,21 @@ kana = [
     for c in kana_codes
 ]
 comment = 'MaruMinya 1.500 (SIL OFL 1.1); see tools/fonts/MARUMINYA-OFL.txt.'
+extra_comment = 'MaruMinyaM 2024-01-19 (Original License by hicc); see tools/fonts/MARUMINYAM-LICENSE.txt.'
 header = '/* ' + comment + ' */\n#ifndef GAME_KANA_FONT_H\n#define GAME_KANA_FONT_H\n#include <stdint.h>\ntypedef struct { uint16_t codepoint; uint16_t rows[12]; } game_kana_glyph_t;\nstatic const game_kana_glyph_t game_kana_glyphs[] = {\n'
 for c, data in kana:
     header += '  {0x%04x, {%s}}, /* %s */\n' % (c, ', '.join('0x%03x' % n for n in data), chr(c))
 header += '};\n#define GAME_KANA_GLYPH_COUNT (sizeof(game_kana_glyphs) / sizeof(game_kana_glyphs[0]))\n#endif\n'
 kana_path.write_text(header)
 
-kana_js = '  // ' + comment + '\n  const kanaGlyphs = new Map([\n'
-for c, data in kana:
-    kana_js += '    [0x%04x, [%s]], // %s\n' % (c, ', '.join('0x%03x' % n for n in data), chr(c))
-kana_js += '  ]);'
+def format_js_map(var_name, map_comment, items):
+    out = '  // ' + map_comment + '\n  const ' + var_name + ' = new Map([\n'
+    for c, data in items:
+        out += '    [0x%04x, [%s]], // %s\n' % (c, ', '.join('0x%03x' % n for n in data), chr(c))
+    out += '  ]);'
+    return out
+
+kana_js = format_js_map('kanaGlyphs', comment, kana)
 
 if not args.preserve_existing:
     ascii_glyphs = [(c, rows(c, 6)) for c in range(32, 127)]
@@ -146,5 +151,15 @@ if not args.preserve_existing:
 else:
     p = root / 'emulator/emulator.js'
     source = p.read_text()
-    source = re.sub(r'  // [^\n]+\n  const kanaGlyphs = new Map\(\[.*?\n  \]\);', lambda _: kana_js, source, count=1, flags=re.S)
+    base_match = re.search(r'const kanaGlyphs = new Map\(\[\n(.*?)\n  \]\);', source, re.S)
+    base_codes = {int(c, 16) for c in re.findall(r'^    \[0x([0-9a-f]+),', base_match.group(1), re.M)} if base_match else set()
+    base_items = [(c, data) for c, data in kana if c in base_codes]
+    extra_items = [(c, data) for c, data in kana if c not in base_codes]
+    base_js = format_js_map('kanaGlyphs', comment, base_items)
+    extra_js = format_js_map('extraSymbolGlyphs', extra_comment, extra_items)
+    source = re.sub(r'  // [^\n]+\n  const kanaGlyphs = new Map\(\[.*?\n  \]\);', lambda _: base_js, source, count=1, flags=re.S)
+    if 'const extraSymbolGlyphs' in source:
+        source = re.sub(r'  // [^\n]+\n  const extraSymbolGlyphs = new Map\(\[.*?\n  \]\);', lambda _: extra_js, source, count=1, flags=re.S)
+    else:
+        source = source.replace(base_js, base_js + '\n\n' + extra_js, 1)
     p.write_text(source)

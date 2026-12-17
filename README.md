@@ -400,10 +400,11 @@ Generated files in `build/`, `deps/`, `emulator/picoruby/`, and `studio/runtime/
 are not committed. Keep personal games in ignored `local-games/` or separate
 repositories. The files in `examples/` are shared API samples.
 
-The built-in ASCII, kana, and kanji glyphs use MaruMinya 1.500. See the [font license](tools/fonts/MARUMINYA-OFL.txt).
+The built-in ASCII, kana, and kanji glyphs use MaruMinya 1.500 ([SIL OFL 1.1](tools/fonts/MARUMINYA-OFL.txt)), and the supplementary symbol glyphs use MaruMinyaM 2024-01-19 ([Original License](tools/fonts/MARUMINYAM-LICENSE.txt)).
 
 ## License
 
 This project is licensed under the [MIT License](LICENSE). Third-party components
-have their own licenses, including [MaruMinya](tools/fonts/MARUMINYA-OFL.txt)
-and [Prism](studio/vendor/prism/LICENSE).
+have their own licenses; see [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt),
+[MaruMinya](tools/fonts/MARUMINYA-OFL.txt), [MaruMinyaM](tools/fonts/MARUMINYAM-LICENSE.txt),
+[Prism](studio/vendor/prism/LICENSE), and [Marked](studio/vendor/marked/LICENSE.md).

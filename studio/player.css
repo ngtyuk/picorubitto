@@ -37,6 +37,8 @@
 .instructions h2 { margin: 14px 0 4px; font-size: 14px; }
 .instructions p { margin: 4px 0; }
 .instructions .gamepad-button { margin: 8px 0; }
+.player-licenses { margin-top: 10px; font-size: 11px; opacity: 0.85; }
+.player-licenses a { color: inherit; }
 @media (max-width: 400px) {
   #screen { image-rendering: auto; }
   .controls { --key: clamp(32px, 11vw, 42px); }

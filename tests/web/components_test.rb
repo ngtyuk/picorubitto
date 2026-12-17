@@ -254,7 +254,7 @@ class WebComponentsTest < Minitest::Test
   end
 
   def test_studio_and_standalone_tool_components_render_without_dsl_collisions
-    [StudioUnderTest, PixelPageComponent, Model3DPageComponent, BgmPageComponent,
+    [StudioUnderTest, PlayerComponent, PixelPageComponent, Model3DPageComponent, BgmPageComponent,
      PixelEditorComponent, Model3DEditorComponent, BgmEditorComponent].each do |klass|
       klass.validate_dsl_conflicts!
       instance = klass.new

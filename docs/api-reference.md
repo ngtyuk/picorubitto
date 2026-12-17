@@ -269,8 +269,7 @@ Game::Display.draw_line(10, 10, 200, 100, 2, 0xffff)
 色は0〜65535の整数です。指定外の揃え方、範囲外の座標や色、NULを含む文字列は
 `ArgumentError`、座標・色や文字列の型が不正な場合は`TypeError`になります。
 
-字形にはマルミーニャ（1.500および2024-01-19版の記号追加分、12ドットゴシック）を使用しています。出典とライセンスは
-[マルミーニャのライセンス](../tools/fonts/MARUMINYA-OFL.txt)を参照してください。このページはStudioの「ドキュメント」タブにも表示されます。
+字形にはマルミーニャ1.500（[SIL OFL 1.1](../tools/fonts/MARUMINYA-OFL.txt)）および追加記号にマルミーニャＭ 2024-01-19（[独自ライセンス](../tools/fonts/MARUMINYAM-LICENSE.txt)）を使用しています。このページはStudioの「ドキュメント」タブにも表示されます。
 `Game::Font`で読み込むPBFは別の機能で、引き続き非ASCII文字を扱いません。
 
 `draw_circle(x, y, radius, color, alpha = 255)`は塗りつぶし円、
