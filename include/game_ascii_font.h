@@ -1,4 +1,4 @@
-/* MaruMinya 1.500 (SIL OFL 1.1); see tools/fonts/MARUMINYA-OFL.txt. */
+/* MaruMinyaM 2024-01-19 (Original License by hicc); see tools/fonts/MARUMINYAM-LICENSE.txt. */
 #ifndef GAME_ASCII_FONT_H
 #define GAME_ASCII_FONT_H
 #include <stdint.h>

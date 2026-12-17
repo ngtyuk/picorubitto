@@ -1,7 +1,7 @@
 // Failure screens are independent of the game VM and SD assets.
 (() => {
   'use strict';
-  // MaruMinya 1.500 (SIL OFL 1.1); see tools/fonts/MARUMINYA-OFL.txt.
+  // MaruMinyaM 2024-01-19 (Original License by hicc); see tools/fonts/MARUMINYAM-LICENSE.txt.
   const asciiGlyphs = [
     [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], // U+0020
     [0x00, 0x00, 0x08, 0x08, 0x08, 0x08, 0x08, 0x00, 0x00, 0x08, 0x08, 0x00], // U+0021

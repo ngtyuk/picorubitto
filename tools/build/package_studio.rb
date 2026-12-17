@@ -45,7 +45,7 @@ files = %w[
   emulator/emulator.css emulator/theme.css
   emulator/picoruby/init.iife.js emulator/picoruby/picoruby.js
   emulator/picoruby/picoruby.wasm emulator/picoruby/version.json
-  tools/fonts/MARUMINYA-OFL.txt tools/fonts/MARUMINYAM-LICENSE.txt LICENSE THIRD-PARTY-LICENSES.txt
+  tools/fonts/MARUMINYAM-LICENSE.txt LICENSE THIRD-PARTY-LICENSES.txt
 ]
 files.each { |file| abort "Missing #{file}; run the Studio build first" unless File.file?(File.join(root, file)) }
 compiler_version = JSON.parse(File.read(File.join(root, 'studio/runtime/version.json')))

@@ -369,12 +369,12 @@ python -m http.server 8080 --protocol HTTP/1.1 --bind 127.0.0.1
 自作ゲームはGit管理対象外の`local-games/`か別リポジトリで管理します。
 `examples/`は共有するAPIサンプルです。
 
-組み込みの英数字・かな・漢字にはマルミーニャ1.500（[SIL OFL 1.1](tools/fonts/MARUMINYA-OFL.txt)）、追加記号にはマルミーニャＭ 2024-01-19（[独自ライセンス](tools/fonts/MARUMINYAM-LICENSE.txt)）を使用しています。
+組み込みの英数字・かな・記号・漢字にはマルミーニャＭ 2024-01-19（[独自ライセンス](tools/fonts/MARUMINYAM-LICENSE.txt)）を使用しています。
 
 ## ライセンス
 
 このプロジェクトは[MITライセンス](LICENSE)で公開します。同梱する第三者製コンポーネントには、
 [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt)、
-[マルミーニャ](tools/fonts/MARUMINYA-OFL.txt)、[マルミーニャＭ](tools/fonts/MARUMINYAM-LICENSE.txt)、
+[マルミーニャＭ](tools/fonts/MARUMINYAM-LICENSE.txt)、
 [Prism](studio/vendor/prism/LICENSE)、[Marked](studio/vendor/marked/LICENSE.md)など、
 それぞれのライセンスが適用されます。

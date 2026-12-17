@@ -4,9 +4,8 @@ Copyright © 2018-2025 hicc (患者長ひっく)
 Official site: https://hicchicc.github.io/00ff/
 Distribution (BOOTH): https://booth.pm/ja/items/5435640
 
-PicoRubitto uses 231 supplementary 12x12 symbol glyphs rasterized from
-x12y12pxMaruMinyaM (Version 2024-01-19) separately from the SIL OFL 1.1
-x12y12pxMaruMinya 1.500 glyphs.
+PicoRubitto uses 12px bitmap glyphs (ASCII, kana, symbols, and JIS Level 1 & 2
+kanji) rasterized from x12y12pxMaruMinyaM (Version 2024-01-19).
 
 Below are the Original License terms published by the author at
 https://hicchicc.github.io/00ff/ (独自ライセンス版フォント利用規約):

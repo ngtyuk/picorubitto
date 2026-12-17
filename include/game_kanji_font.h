@@ -1,4 +1,4 @@
-/* MaruMinya 1.500 (SIL OFL 1.1); see tools/fonts/MARUMINYA-OFL.txt. */
+/* MaruMinyaM 2024-01-19 (Original License by hicc); see tools/fonts/MARUMINYAM-LICENSE.txt. */
 #ifndef GAME_KANJI_FONT_H
 #define GAME_KANJI_FONT_H
 #include "game_kana_font.h"

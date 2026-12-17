@@ -5,8 +5,7 @@ const files = [
   'emulator/emulator.js', 'emulator/game_adapter.rb', 'emulator/system-screen.js',
   'emulator/emulator.css', 'emulator/theme.css', 'emulator/picoruby/version.json',
   'emulator/picoruby/picoruby.js', 'emulator/picoruby/picoruby.wasm',
-  'LICENSE', 'THIRD-PARTY-LICENSES.txt',
-  'tools/fonts/MARUMINYA-OFL.txt', 'tools/fonts/MARUMINYAM-LICENSE.txt'
+  'LICENSE', 'THIRD-PARTY-LICENSES.txt', 'tools/fonts/MARUMINYAM-LICENSE.txt'
 ];
 
 async function fetchEntry(path) {

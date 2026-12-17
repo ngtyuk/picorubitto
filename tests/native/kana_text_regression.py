@@ -20,7 +20,7 @@ harness = '''#include <limits.h>\n#include <stdint.h>\n#include <stddef.h>\n#inc
 for name, result in [('text_next_utf8', 'static uint32_t'), ('text_kana_glyph', 'static const uint16_t *'), ('draw_text', 'static void')]:
     harness += function(name, result)
 harness += '''\n#include <string.h>\nconst uint8_t *render(const char *text,int x,int y) { memset(framebuffer,0,sizeof(framebuffer)); draw_text(x,y,text,0xffff); return framebuffer; }\n'''
-start = js.index('  // MaruMinya 1.500')
+start = js.index('  // MaruMinyaM 2024-01-19')
 end = js.index('\n  ];', js.index('  const asciiGlyphs = [', start)) + len('\n  ];')
 a = js.index('  function kanjiGlyph('); b = js.index('\n  }', js.index('  function drawText(', a)) + len('\n  }')
 node = '''const fs = require('fs');\nlet buffer; let context = {fillStyle: '', fillRect(x,y,w,h) { for(let dy=0;dy<h;dy++) for(let dx=0;dx<w;dx++) if(x+dx>=0&&x+dx<320&&y+dy>=0&&y+dy<240) buffer[(y+dy)*320+x+dx]=1; }};\nfunction beforeCanvasDraw() {}\nfunction rgb565ToRgb() { return [255,255,255]; }\n''' + js[start:end] + '\n' + js[a:b] + '''\nfor (const [s,x,y] of JSON.parse(fs.readFileSync(0,'utf8'))) { buffer=Buffer.alloc(320*240); drawText(x,y,s,65535); console.log(buffer.toString('base64')); }\n'''
@@ -71,12 +71,12 @@ with tempfile.TemporaryDirectory() as tmp:
     def picture(text):
         data = lib.render(text, 0, 0)
         return bytes(data[i] for i in range(320*240*2))
-    # Representative source glyphs verify this is MaruMinya, not merely that
+    # Representative source glyphs verify this is MaruMinyaM, not merely that
     # the two backends happen to agree with each other.
     def cell_rows(text):
         pixels = picture(text)
         return [sum((1 << (11-x)) for x in range(12) if pixels[(y*320+x)*2]) for y in range(12)]
-    assert cell_rows('あ'.encode()) == [0x000, 0x100, 0xffe, 0x100, 0x1f8, 0x324, 0x522, 0x522, 0x942, 0x942, 0x884, 0x718]
+    assert cell_rows('あ'.encode()) == [0x000, 0x100, 0xffc, 0x100, 0x1f8, 0x304, 0x522, 0x922, 0x942, 0x982, 0x704, 0x118]
     assert cell_rows(b'A') == [v << 3 for v in [0x00, 0x00, 0x1c, 0x22, 0x22, 0x22, 0x22, 0x3e, 0x22, 0x22, 0x22, 0x00]]
     assert picture('漢'.encode()) != picture(b'?')
     assert picture('海'.encode()) != picture(b'?')

@@ -60,8 +60,8 @@ node local-games/machibiyori/tests/wasm_test.mjs
 
 組み込み英数字・かな・記号（409字）・漢字（6,355字）の実機CとブラウザJavaScriptのデータおよびピクセル一致は
 `python3 tests/native/kana_text_regression.py`で検査します。組み込み字形の再生成には
-[マルミーニャの配布元](https://github.com/hicchicc/x12y12pxMaruMinya)のTTFと
-Pillow 12.3.0を用い、`python3 tools/fonts/generate_builtin_font.py PATH_TO_TTF`（既存のかな178字を維持したまま記号のみ追加・再生成する場合は`--preserve-existing`を付与）を実行します。
+[マルミーニャＭの配布元](https://booth.pm/ja/items/5435640)のTTFと
+Pillowを用い、`python3 tools/fonts/generate_builtin_font.py PATH_TO_TTF`を実行します。
 通常のビルドではTTFやPillowは不要です。文字揃えの基準座標と入力の検査は
 `ruby tests/native/text_alignment_test.rb`でも確認できます。
 
