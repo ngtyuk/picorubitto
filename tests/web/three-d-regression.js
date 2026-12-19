@@ -7,6 +7,7 @@
     const responses=await Promise.all(['../../build/tests/3d-baseline.js','../../emulator/emulator.js'].map(url=>fetch(url,{cache:'no-store'})));
     check(responses.every(r=>r.ok),'Prepare build/tests/3d-baseline.js from commit 692f2c0');
     const sources=await Promise.all(responses.map(r=>r.text()));
+    sources[1] = await rendererSource() + '\n' + sources[1];
     async function fixture(name,source,clip,cache) {
       const frame=document.createElement('iframe');frame.title=name;document.getElementById('previews').appendChild(frame);
       const doc=frame.contentDocument,win=frame.contentWindow;
@@ -19,7 +20,7 @@
       const start=source.indexOf('  function threeDRasterLine('),end=source.indexOf('  function threeDTriangleNeedsClipping',start);
       const loop=source.slice(start,end).includes('for (let sample')?'for (let sample = begin; ; sample++) {':'for (;;) {';
       source=source.slice(0,start)+source.slice(start,end).replace(loop,loop+' window.testCounts.samples++;')+source.slice(end);
-      source=source.replace('window.GameEmulator = {',`window.GameEmulator = {
+      source=instrumentRenderer(source, `
         testDepth() { return threeDDepthBuffer.slice(); },
         testLine(a,b,depth) { threeDRasterLine(a,b,0xffff,depth); },`);
       const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));

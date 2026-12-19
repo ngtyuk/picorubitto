@@ -8,13 +8,14 @@
     const sources = await Promise.all(['../../build/tests/triangle-baseline.js','../../emulator/emulator.js'].map(async path => {
       const response = await fetch(path); check(response.ok, 'Generate triangle-baseline.js from 41a47ed'); return response.text();
     }));
+    sources[1] = await rendererSource() + '\n' + sources[1];
     const fixtures = [];
     for (const [name, sourceIndex, mode] of [['old',0,0],['reference',1,0],['rows',1,1],['spans',1,2],['blocks',1,3]]) {
       const frame = document.createElement('iframe'); frame.title = name; document.getElementById('previews').appendChild(frame);
       const win = frame.contentWindow, doc = frame.contentDocument;
       doc.open(); doc.write('<!doctype html><canvas id="screen" width="320" height="240"></canvas><span id="runtime-status"></span><span id="fps-status"></span>'); doc.close();
       win.GAME_ASSETS = []; win.GAME_3D_TRIANGLE_MODE = mode;
-      const source = sources[sourceIndex].replace('window.GameEmulator = {', `window.GameEmulator = {
+      const source = instrumentRenderer(sources[sourceIndex], `
         testDepth() { return threeDDepthBuffer.slice(); },
         testTriangle(points, color) { return threeDRasterTriangle(...points.map(([x,y,z]) => ({x,y,inverseZ:z,xFixed:Math.round(x*65536),yFixed:Math.round(y*65536),inverseZFixed:Math.round(z*65536)})), color); },`);
       const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'}));

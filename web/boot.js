@@ -42,6 +42,7 @@ window.GamingWeb = {
   },
   async runGame(source, mrb = null) {
     gameActive = true;
+    await this.loadScript(new URL('../emulator/renderer3d.js', import.meta.url).href);
     await this.loadScript(new URL('../emulator/emulator.js', import.meta.url).href);
     await window.GameEmulator.ready;
     if (window.GameSystemScreen && window.GameSystemScreen.hasError()) return;

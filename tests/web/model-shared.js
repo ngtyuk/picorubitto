@@ -7,6 +7,7 @@
   try {
     const sources = await Promise.all(['../../build/tests/model-shared-baseline.js','../../emulator/emulator.js']
       .map(async path => { const r=await fetch(path); check(r.ok,'Generate model-shared-baseline.js from 6acee9e'); return r.text(); }));
+    sources[1] = await rendererSource() + '\n' + sources[1];
     const fixtures=[];
     for (const [name,which,shared,cache] of [['old',0,false,true],['off',1,false,true],['on',1,true,true],['nocache',1,true,false]]) {
       const frame=document.createElement('iframe');frame.title=name;document.getElementById('previews').appendChild(frame);
@@ -20,7 +21,7 @@
         check(pattern.test(source),`missing ${func}`);
         source=source.replace(pattern,`$1 window.testCounts.${counter}++;`);
       }
-      source=source.replace('window.GameEmulator = {','window.GameEmulator = { testDepth() { return threeDDepthBuffer.slice(); },');
+      source=instrumentRenderer(source, ' testDepth() { return threeDDepthBuffer.slice(); },');
       const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
       const script=doc.createElement('script');script.src=url;
       await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;doc.body.appendChild(script);});URL.revokeObjectURL(url);
