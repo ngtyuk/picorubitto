@@ -272,25 +272,36 @@ module Game
       nil
     end
 
+    def self.validate_geometry(vertices, indices, wireframe)
+      count = vertices.length / 3
+      if count > Model::MAX_VERTICES
+        raise ArgumentError, (wireframe ? '3D wireframe has too many vertices' : '3D indexed mesh has too many vertices')
+      end
+      vertices.each do |value|
+        unless value.is_a?(Numeric)
+          raise TypeError, (wireframe ? '3D wireframe vertices must be numbers' : '3D mesh vertices must be numbers')
+        end
+        unless finite_number?(value)
+          raise ArgumentError, (wireframe ? '3D wireframe vertices must be finite' : '3D mesh vertices must be finite')
+        end
+      end
+      indices.each do |value|
+        unless value.is_a?(Integer)
+          raise TypeError, (wireframe ? '3D wireframe edges must be integers' : '3D mesh indices must be integers')
+        end
+        unless value >= 0 && value < count
+          raise ArgumentError, (wireframe ? '3D wireframe edge index is out of range' : '3D mesh index is out of range')
+        end
+      end
+    end
+
     def self.draw_indexed_mesh(vertices, indices, colors)
       unless vertices.is_a?(Array) && vertices.length % 3 == 0 &&
              indices.is_a?(Array) && indices.length % 3 == 0 &&
              colors.is_a?(Array) && colors.length == indices.length / 3
         raise ArgumentError, 'invalid 3D indexed mesh arrays'
       end
-      if vertices.length / 3 > 256
-        raise ArgumentError, '3D indexed mesh has too many vertices'
-      end
-      vertices.each do |value|
-        raise TypeError, '3D mesh vertices must be numbers' unless value.is_a?(Numeric)
-        raise ArgumentError, '3D mesh vertices must be finite' unless finite_number?(value)
-      end
-      indices.each do |value|
-        raise TypeError, '3D mesh indices must be integers' unless value.is_a?(Integer)
-        unless value >= 0 && value < vertices.length / 3
-          raise ArgumentError, '3D mesh index is out of range'
-        end
-      end
+      validate_geometry(vertices, indices, false)
       colors.each do |value|
         raise TypeError, '3D mesh colors must be integers' unless value.is_a?(Integer)
         unless value >= 0 && value <= 0xffff
@@ -319,19 +330,7 @@ module Game
       unless depth_test == true || depth_test == false
         raise TypeError, 'wireframe depth_test must be true or false'
       end
-      if vertices.length / 3 > 256
-        raise ArgumentError, '3D wireframe has too many vertices'
-      end
-      vertices.each do |value|
-        raise TypeError, '3D wireframe vertices must be numbers' unless value.is_a?(Numeric)
-        raise ArgumentError, '3D wireframe vertices must be finite' unless finite_number?(value)
-      end
-      edges.each do |value|
-        raise TypeError, '3D wireframe edges must be integers' unless value.is_a?(Integer)
-        unless value >= 0 && value < vertices.length / 3
-          raise ArgumentError, '3D wireframe edge index is out of range'
-        end
-      end
+      validate_geometry(vertices, edges, true)
       JS.global[:GameEmulator].draw3DWireframe(
         JS::Bridge.to_js(vertices.map { |value| js_number(value) }),
         JS::Bridge.to_js(edges), color, depth_test

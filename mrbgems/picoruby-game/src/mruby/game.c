@@ -482,6 +482,37 @@ three_d_draw_triangles(mrb_state *mrb, mrb_value self)
   return mrb_nil_value();
 }
 
+/* Validate before allocating scratch storage: mrb_raise unwinds the call. */
+static void
+validate_3d_geometry(mrb_state *mrb, mrb_value vertices, mrb_value indices,
+                     size_t vertex_count, bool wireframe)
+{
+  for (mrb_int index = 0; index < RARRAY_LEN(vertices); index++) {
+    float value;
+    if (!game_3d_number(mrb_ary_ref(mrb, vertices, index), &value)) {
+      mrb_raise(mrb, E_TYPE_ERROR, wireframe ?
+                "3D wireframe vertices must be numbers" :
+                "3D mesh vertices must be numbers");
+    }
+  }
+  for (mrb_int index = 0; index < RARRAY_LEN(indices); index++) {
+    mrb_value value = mrb_ary_ref(mrb, indices, index);
+    mrb_int vertex_index;
+    if (!mrb_integer_p(value)) {
+      mrb_raise(mrb, E_TYPE_ERROR, wireframe ?
+                "3D wireframe edges must be integers" :
+                "3D mesh indices must be integers");
+    }
+    vertex_index = mrb_integer(value);
+    if (vertex_index < 0 || (size_t)vertex_index >= vertex_count ||
+        vertex_index > UINT16_MAX) {
+      mrb_raise(mrb, E_ARGUMENT_ERROR, wireframe ?
+                "3D wireframe edge index is out of range" :
+                "3D mesh index is out of range");
+    }
+  }
+}
+
 static mrb_value
 three_d_draw_indexed_mesh(mrb_state *mrb, mrb_value self)
 {
@@ -520,24 +551,7 @@ three_d_draw_indexed_mesh(mrb_state *mrb, mrb_value self)
       (triangle_count > 0 && vertex_count == 0)) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid 3D indexed mesh sizes");
   }
-  for (mrb_int index = 0; index < vertex_value_count; index++) {
-    float value;
-    if (!game_3d_number(mrb_ary_ref(mrb, vertices, index), &value)) {
-      mrb_raise(mrb, E_TYPE_ERROR, "3D mesh vertices must be numbers");
-    }
-  }
-  for (mrb_int index = 0; index < index_value_count; index++) {
-    mrb_value value = mrb_ary_ref(mrb, indices, index);
-    mrb_int vertex_index;
-    if (!mrb_integer_p(value)) {
-      mrb_raise(mrb, E_TYPE_ERROR, "3D mesh indices must be integers");
-    }
-    vertex_index = mrb_integer(value);
-    if (vertex_index < 0 || (size_t)vertex_index >= vertex_count ||
-        vertex_index > UINT16_MAX) {
-      mrb_raise(mrb, E_ARGUMENT_ERROR, "3D mesh index is out of range");
-    }
-  }
+  validate_3d_geometry(mrb, vertices, indices, vertex_count, false);
   for (mrb_int index = 0; index < color_count; index++) {
     mrb_value value = mrb_ary_ref(mrb, colors, index);
     mrb_int color;
@@ -640,25 +654,7 @@ three_d_draw_wireframe(mrb_state *mrb, mrb_value self)
       (edge_count > 0 && vertex_count == 0)) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid 3D wireframe sizes");
   }
-  for (mrb_int index = 0; index < vertex_value_count; index++) {
-    float value;
-    if (!game_3d_number(mrb_ary_ref(mrb, vertices, index), &value)) {
-      mrb_raise(mrb, E_TYPE_ERROR, "3D wireframe vertices must be numbers");
-    }
-  }
-  for (mrb_int index = 0; index < edge_value_count; index++) {
-    mrb_value value = mrb_ary_ref(mrb, edges, index);
-    mrb_int vertex_index;
-    if (!mrb_integer_p(value)) {
-      mrb_raise(mrb, E_TYPE_ERROR, "3D wireframe edges must be integers");
-    }
-    vertex_index = mrb_integer(value);
-    if (vertex_index < 0 || (size_t)vertex_index >= vertex_count ||
-        vertex_index > UINT16_MAX) {
-      mrb_raise(mrb, E_ARGUMENT_ERROR,
-                "3D wireframe edge index is out of range");
-    }
-  }
+  validate_3d_geometry(mrb, vertices, edges, vertex_count, true);
   if (edge_count == 0) return mrb_nil_value();
   if (vertex_count > SIZE_MAX / (3u * sizeof(float)) ||
       edge_count > SIZE_MAX / (2u * sizeof(uint16_t))) {
