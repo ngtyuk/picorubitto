@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare production 3D color/depth/dirty output with the pre-#2/#4 renderer."""
 from pathlib import Path
+from renderer_source import RENDERER, renderer_parts
 import argparse
 import os
 import subprocess
@@ -13,7 +14,7 @@ parser.add_argument('--triangle-mode', type=int, choices=range(4), default=0)
 args = parser.parse_args()
 baseline = args.baseline.read_text() if args.baseline else subprocess.check_output(
     ['git', 'show', '692f2c0:src/game_platform.c'], cwd=root, text=True)
-current = (root/'src/game_platform.c').read_text()
+current = RENDERER.read_text()
 header = r'''
 #include <assert.h>
 #include <math.h>
@@ -141,8 +142,7 @@ void RUN(unsigned test,struct result *out) {
 
 def source(text, name, new, clip=0, cache=0):
     # Keep every production 3D transform, clipper and rasterizer in place.
-    prefix = text[text.index('struct game_3d_camera {'):text.index('struct game_font {')]
-    renderer = text[text.index('\nbool\ngame_3d_supported('):text.index('\nbool\ngame_display_fill_rect(')]
+    prefix, renderer = renderer_parts(text)
     for function in ['game_3d_project_fixed_vertex', 'game_3d_project_vertex']:
         start = renderer.index('\n'+function+'(')
         brace = renderer.index('\n{',start)+2

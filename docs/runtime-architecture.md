@@ -19,6 +19,9 @@
 依存バージョンとROM形式は[依存バージョン](dependencies.md)で管理します。PicoRuby 4.0.5の
 mruby構成を実機・WASM・ホスト/ブラウザコンパイラで揃えます。
 
+エンジンのビルド引数は `tools/build/engine_options.rb` で解析し、ボードと配線の組み合わせを
+検査して出力先を決めます。`tools/build/workflow.rb` がその設定でビルドを実行します。
+
 ## Waveshare RP2350-PiZeroのボード設定
 
 `engine --board waveshare_rp2350_pizero`はPico SDKのRP2350B向けボード定義を使います。
@@ -247,6 +250,11 @@ WASMは従来の深度配列を使い、同じ解像度変更・フレーム終�
 
 ## RP2350側
 
+`src/game_3d.c` がカメラ、深度バッファ、頂点変換とラスタライズを担当します。
+`src/game_platform.c` は描画先のバッファと更新領域を管理します。
+描画先はフレーム間で切り替わるため、3D描画開始時に毎回取得し、画面転送前に
+`game_3d_end_frame` で描画を終了します。両者の内部関数は `src/game_3d.h` に宣言します。
+
 Pico SDKの`PICO_BOARD`で実機ターゲットを選びます。標準は
 `pimoroni_pico_plus2_rp2350`、追加対応は`weact_studio_rp2350b_core`です。WeAct向けはSDKの
 ボード定義からRP2350B、16MBフラッシュ、GP0のPSRAM CS1、8MB PSRAMを設定します。エンジンの
@@ -388,6 +396,10 @@ Rubyソースとアセットを指定します。
 
 ### 3DとCanvasの同期
 
+`web/boot.js` は `emulator/renderer3d.js` を `emulator/emulator.js` の前に読み込みます。
+レンダラーはCanvasのコンテキスト、色変換関数、アセット管理関数を受け取り、
+インスタンスごとにカメラと描画バッファを保持します。
+
 WASMの3D描画は1枚のImageDataを更新し、実際に画素が変わったときだけ未反映として記録します。
 連続する3D呼び出しの途中ではCanvasへ転送せず、2D描画の直前または`Display.present`で
 まとめて反映します。2D描画後は作業画像を無効化し、次の3D呼び出しで最新のCanvasを取得します。
@@ -416,7 +428,7 @@ WASMのSprite・Texture・Font・Sound・ThreeD::Modelは数値IDで管理し、
 JavaScriptのハンドルを解放します。上流JSブリッジの参照表へデータ本体を登録しないための内部型です。
 再生中の音声だけは終了まで保持します。仮想SDとして事前ロードする元データと、描画・再生用の
 管理ハンドルは別管理です。`resident_bytes`は後者の生データ量を表し、ブラウザ全体の使用量ではありません。
-WASM配布時は生成物・`emulator.js`・`game_adapter.rb`のSHA-256を`version.json`へ記録し、
+WASM配布時は生成物・`renderer3d.js`・`emulator.js`・`game_adapter.rb`のSHA-256を`version.json`へ記録し、
 読み込みURLのキャッシュキーに使います。PicoRubyの上流コミットが同じでも、ゲーム用C拡張や
 ブラウザの描画・受け渡し処理を変更したビルドを区別します。
 
