@@ -1,9 +1,23 @@
 require 'minitest/autorun'
 require 'open3'
+require_relative '../../tools/build/engine_options'
 
 class BuildOptionsTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   WORKFLOW = File.join(ROOT, 'tools/build/workflow.rb')
+
+  def test_board_defaults_and_pin_override_use_distinct_build_directories
+    parse = lambda do |*args|
+      PicoRubyGaming::EngineOptions.parse(args, root: ROOT, picoruby_root: ROOT, arm_toolchain: nil)
+    end
+    mirror = parse.call('--board', 'waveshare_rp2350_pizero', '--display-output', 'mirror', '--audio-output', 'i2s')
+    assert_equal 17, mirror[:i2s_data]
+    assert_match(/-mirror-audio-i2s\z/, mirror[:firmware_dir])
+    standard = parse.call('--audio-output', 'i2s')
+    assert_equal 28, standard[:i2s_data]
+    custom = parse.call('--audio-output', 'i2s', '--i2s-data', '17')
+    assert_equal standard[:firmware_dir] + '-bclk26-data17', custom[:firmware_dir]
+  end
 
   def test_obsolete_experiment_switches_are_rejected
     %w[--tft-dma --tft-pipeline --tft-core1 --baseline --framebuffer-sram

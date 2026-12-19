@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare Model surface/edge sharing with the previous production renderer."""
 from pathlib import Path
+from renderer_source import RENDERER, renderer_parts
 import argparse
 import os
 import subprocess
@@ -11,7 +12,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--triangle-mode', type=int, choices=range(4), default=0)
 args = parser.parse_args()
 old = subprocess.check_output(['git', 'show', '6acee9e:src/game_platform.c'], cwd=root, text=True)
-current = (root / 'src/game_platform.c').read_text()
+current = RENDERER.read_text()
 header = r'''
 #include <assert.h>
 #include <math.h>
@@ -118,8 +119,7 @@ with tempfile.TemporaryDirectory(prefix='game-model-shared-') as temporary:
     directory=Path(temporary);objects=[]
     for name,text,shared,cache in [('old',old,0,1),('off',current,0,1),
                                    ('on',current,1,1),('nocache',current,1,0)]:
-        prefix=text[text.index('struct game_3d_camera {'):text.index('struct game_font {')]
-        renderer=text[text.index('\nbool\ngame_3d_supported('):text.index('\nbool\ngame_display_fill_rect(')]
+        prefix, renderer = renderer_parts(text)
         definitions=f'#define RUN {name}_run\n#define GAME_TFT_CORE1 1\n#define GAME_3D_DEPTH_SRAM 0\n'
         definitions+=f'#define GAME_3D_TRIANGLE_MODE {args.triangle_mode}\n'
         definitions+=f'#define GAME_3D_LINE_CLIP 1\n#define GAME_3D_PROJECTION_CACHE {cache}\n#define GAME_3D_MODEL_SHARED {shared}\n'

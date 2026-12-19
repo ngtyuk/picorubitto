@@ -16,6 +16,9 @@
     doc.write('<!doctype html><canvas id="screen" width="320" height="240"></canvas><span id="runtime-status"></span><span id="fps-status"></span>');
     doc.close();
     frame.contentWindow.GAME_ASSETS = [];
+    const renderer = doc.createElement('script');
+    renderer.textContent = await rendererSource();
+    doc.body.appendChild(renderer);
     const script = doc.createElement('script');
     script.src = '../../emulator/emulator.js?model-test=' + Date.now();
     await new Promise((resolve,reject) => { script.onload=resolve; script.onerror=reject; doc.body.appendChild(script); });

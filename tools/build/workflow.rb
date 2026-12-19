@@ -5,7 +5,7 @@ require 'optparse'
 require 'rbconfig'
 require 'fileutils'
 require_relative 'dependencies'
-require_relative 'vm_profile'
+require_relative 'engine_options'
 
 if (RUBY_VERSION.split('.').map(&:to_i) <=> [3, 1, 0]) == -1
   abort 'workflow: Ruby 3.1 or newer is required; select the project Ruby before running workflow.rb'
@@ -14,13 +14,6 @@ end
 ROOT = File.expand_path('../..', __dir__)
 DEFAULT_PICORUBY_ROOT = PicoRubyGaming::Dependencies.directory('picoruby')
 DEFAULT_MRBC = PicoRubyGaming::VMProfile.host_compiler(File.join(ROOT, 'build'))
-DEFAULT_PICO_BOARD = 'pimoroni_pico_plus2_rp2350'
-PIZERO_BOARD = 'waveshare_rp2350_pizero'
-SUPPORTED_PICO_BOARDS = [
-  DEFAULT_PICO_BOARD,
-  'weact_studio_rp2350b_core',
-  PIZERO_BOARD
-].freeze
 WINDOWS = RbConfig::CONFIG['host_os'].match?(/mswin|mingw|cygwin/i)
 EXEEXT = RbConfig::CONFIG['EXEEXT']
 
@@ -89,185 +82,20 @@ def emscripten_environment(base_path = ENV['PATH'])
 end
 
 def engine_workflow(argv)
-  options = {
-    picoruby_root: ENV.fetch('PICORUBY_ROOT', DEFAULT_PICORUBY_ROOT),
-    board: DEFAULT_PICO_BOARD,
-    build_root: File.join(ROOT, 'build'),
-    firmware_dir: nil,
-    arm_toolchain: DEFAULT_ARM_TOOLCHAIN,
-    build_type: 'Release',
-    vm_opt: nil,
-    method_cache: nil,
-    vm_state: 'psram',
-    clock_profile: 'stock',
-    clock_diagnostics: false,
-    display_output: 'tft',
-    audio_output: 'pwm',
-    audio_max_gain: 100,
-    i2s_bclk: 26,
-    i2s_data: nil,
-    volume_knob: false,
-    battery_warning: false,
-    firmware: true,
-    wasm: true,
-    emulator: true,
-    profiling: false,
-    tft_clock_mhz: nil,
-    tft_stripe_rows: nil,
-    dirty_merge_extra_pixels: nil
-  }
-
-  parser = OptionParser.new do |opts|
-    opts.banner = 'Usage: workflow.rb engine [options]'
-    opts.on('--picoruby-root PATH', 'PicoRuby checkout') { |value| options[:picoruby_root] = value }
-    opts.on('--board BOARD', SUPPORTED_PICO_BOARDS,
-            "RP2350 board (#{SUPPORTED_PICO_BOARDS.join(', ')})") do |value|
-      options[:board] = value
-    end
-    opts.on('--build-root PATH', 'generated build root') { |value| options[:build_root] = value }
-    opts.on('--firmware-dir PATH', 'CMake firmware build directory') { |value| options[:firmware_dir] = value }
-    opts.on('--arm-toolchain PATH', 'arm-none-eabi/bin directory') { |value| options[:arm_toolchain] = value }
-    opts.on('--debug', 'build a Debug firmware') { options[:build_type] = 'Debug' }
-    opts.on('--vm-opt PROFILE', PicoRubyGaming::VMProfile::NAMES,
-            'RP2350 mruby core: speed (-O2, release default) or size (-Os)') { |value| options[:vm_opt] = value }
-    opts.on('--method-cache ENTRIES', Integer, 'RP2350 method cache: 256 (release default), 0 disables; 64, 128, 512, 1024') do |value|
-      options[:method_cache] = value
-    end
-    opts.on('--vm-state REGION', %w[psram sram], 'RP2350 VM state: psram (default) or sram (comparison)') do |value|
-      options[:vm_state] = value
-    end
-    opts.on('--audio-output OUTPUT', %w[pwm i2s], 'audio transport (default: pwm)') { |value| options[:audio_output] = value }
-    opts.on('--audio-max-gain PERCENT', Integer, 'output gain ceiling: 0..100 (default: 100)') { |value| options[:audio_max_gain] = value }
-    opts.on('--i2s-bclk GPIO', Integer, 'I2S BCLK pin, WS is GPIO+1 (default: 26)') { |value| options[:i2s_bclk] = value }
-    opts.on('--battery-warning', 'WeAct GP40 battery monitor and GP24 status LED') { options[:battery_warning] = true }
-    opts.on('--volume-knob', 'ADC2/GP42 master volume (Pico Plus header GP28)') { options[:volume_knob] = true }
-    opts.on('--i2s-data GPIO', Integer, 'I2S data pin (default: 28; PiZero or with volume knob: 17)') { |value| options[:i2s_data] = value }
-    opts.on('--profiling', 'build firmware with USB serial frame profiling') { options[:profiling] = true }
-    opts.on('--clock-profile PROFILE', %w[stock pizero-300 weact-150 weact-200 weact-250 weact-300],
-            'stock (TFT 150 MHz, DVI/mirror 252 MHz), pizero-300 or weact-{150,200,250,300}') do |value|
-      options[:clock_profile] = value
-    end
-    opts.on('--clock-diagnostics', 'check the full scratch PSRAM before boot (PiZero or a WeAct clock profile)') do
-      options[:clock_diagnostics] = true
-    end
-    opts.on('--display-output OUTPUT', %w[tft dvi mirror], 'tft (default), dvi or mirror (TFT + DVI, PiZero)') do |value|
-      options[:display_output] = value
-    end
-    opts.on('--tft-clock MHZ', Integer, 'set TFT SPI clock in MHz') { |value| options[:tft_clock_mhz] = value }
-    opts.on('--tft-stripe-rows ROWS', Integer, 'set the SRAM TFT transfer stripe height') do |value|
-      options[:tft_stripe_rows] = value
-    end
-    opts.on('--dirty-merge-extra PIXELS', Integer,
-            'set the extra pixel budget for dirty-rectangle merging') do |value|
-      options[:dirty_merge_extra_pixels] = value
-    end
-    opts.on('--firmware-only', 'skip WASM and emulator runtime') do
-      options[:wasm] = false
-      options[:emulator] = false
-    end
-    opts.on('--wasm-only', 'skip RP2350 firmware') { options[:firmware] = false }
-    opts.on('--no-emulator-runtime', 'do not copy WASM files into emulator/picoruby') do
-      options[:emulator] = false
-    end
-    opts.on('-h', '--help', 'show this help') do
-      puts opts
-      exit
-    end
-  end
-  parser.parse!(argv)
-  vm_debug = options[:build_type] == 'Debug' || !!(ENV['PICORUBY_DEBUG'] || ENV['PICORB_DEBUG'])
-  options[:vm_opt] ||= PicoRubyGaming::VMProfile.default_for(firmware: options[:firmware], debug: vm_debug)
-  options[:method_cache] ||= PicoRubyGaming::VMProfile.method_cache_default_for(
-    firmware: options[:firmware], debug: vm_debug)
-  pizero = options[:board] == PIZERO_BOARD
-  if options[:clock_profile] != 'stock'
-    if options[:clock_profile] == 'pizero-300'
-      fail_with('--clock-profile pizero-300 requires PiZero') unless pizero
-    elsif options[:board] != 'weact_studio_rp2350b_core'
-      fail_with('--clock-profile requires WeAct RP2350B Core')
-    end
-    fail_with('--clock-profile requires an RP2350 firmware build') unless options[:firmware]
-  end
-  dvi = options[:display_output] != 'tft'
-  mirror = options[:display_output] == 'mirror'
-  if dvi && !(pizero && options[:firmware])
-    fail_with("--display-output #{options[:display_output]} requires a PiZero firmware build")
-  end
-  if options[:clock_diagnostics]
-    fail_with('--clock-diagnostics requires an RP2350 firmware build') unless options[:firmware]
-    if options[:clock_profile] == 'stock' && !pizero
-      fail_with('--clock-diagnostics requires PiZero or a WeAct --clock-profile')
-    end
-  end
-  fail_with('--audio-max-gain must be an integer from 0 to 100') unless (0..100).cover?(options[:audio_max_gain])
-  fail_with('--battery-warning requires WeAct RP2350B Core') if options[:battery_warning] && options[:board] != 'weact_studio_rp2350b_core'
-  fail_with('--volume-knob is unavailable on PiZero: GP42 is wired to the microSD slot') if pizero && options[:volume_knob]
-  default_i2s_data = pizero || options[:volume_knob] ? 17 : 28
-  options[:i2s_data] ||= default_i2s_data
-  if pizero && options[:audio_output] == 'i2s' &&
-     (options[:i2s_bclk] != 26 || options[:i2s_data] != 17)
-    fail_with('PiZero I2S requires BCLK=26, WS=27, DATA=17; GP28 is wired to PIO-USB')
-  end
-  i2s_pin_variant = if options[:audio_output] == 'i2s' &&
-                      (options[:i2s_bclk] != 26 || options[:i2s_data] != default_i2s_data)
-                      "bclk#{options[:i2s_bclk]}-data#{options[:i2s_data]}"
-                    end
-  if options[:audio_output] == 'i2s' &&
-     (![26, 27].include?(options[:i2s_bclk]) ||
-      ![17, 26, 27, 28].include?(options[:i2s_data]) ||
-      [options[:i2s_bclk], options[:i2s_bclk] + 1].include?(options[:i2s_data]))
-    fail_with('I2S uses free GPIOs 17 or 26..28; BCLK/WS must be adjacent and DATA distinct')
-  end
-  dial_data_pins = options[:board] == 'weact_studio_rp2350b_core' ? [17, 28] : [17]
-  if options[:volume_knob] && options[:audio_output] == 'i2s' &&
-     (options[:i2s_bclk] != 26 || !dial_data_pins.include?(options[:i2s_data]))
-    fail_with('I2S with volume knob requires BCLK=26, WS=27, DATA=17 (WeAct also allows DATA=28)')
-  end
   begin
-    PicoRubyGaming::VMProfile.validate(options[:vm_opt],
-      debug: vm_debug)
-    options[:method_cache] = PicoRubyGaming::VMProfile.method_cache_size(options[:method_cache])
+    options = PicoRubyGaming::EngineOptions.parse(argv, root: ROOT,
+      picoruby_root: DEFAULT_PICORUBY_ROOT, arm_toolchain: DEFAULT_ARM_TOOLCHAIN)
   rescue ArgumentError => error
     fail_with(error.message)
   end
-  fail_with('--vm-opt speed requires an RP2350 firmware build') if options[:vm_opt] == 'speed' && !options[:firmware]
-  fail_with('--method-cache requires an RP2350 firmware build') if options[:method_cache].positive? && !options[:firmware]
-  fail_with('--vm-state sram requires an RP2350 firmware build') if options[:vm_state] == 'sram' && !options[:firmware]
-
-  if options[:tft_clock_mhz] && !options[:tft_clock_mhz].between?(1, 100)
-    fail_with('TFT clock must be between 1 and 100 MHz')
-  end
-  if options[:tft_stripe_rows] && options[:tft_stripe_rows] < 1
-    fail_with('TFT stripe rows must be positive')
-  end
-  if options[:dirty_merge_extra_pixels] && options[:dirty_merge_extra_pixels] < 0
-    fail_with('dirty merge extra pixels must be non-negative')
-  end
+  dvi = options[:display_output] != 'tft'
   picoruby_root = File.expand_path(options[:picoruby_root])
   build_root = File.expand_path(options[:build_root])
   # MRUBY_BUILD_DIR is the parent directory; mruby appends the config name.
   mruby_build_root = PicoRubyGaming::VMProfile.build_root(build_root, options[:vm_opt],
     method_cache: options[:method_cache])
   mruby_build_dir = File.join(mruby_build_root, 'pico-gaming')
-  if options[:firmware_dir]
-    firmware_dir = File.expand_path(options[:firmware_dir])
-  else
-    firmware_suffix = options[:board] == DEFAULT_PICO_BOARD ? '' : "-#{options[:board].tr('_', '-')}"
-    firmware_suffix += PicoRubyGaming::VMProfile.firmware_suffix(options[:vm_opt],
-      default: PicoRubyGaming::VMProfile.default_for(debug: vm_debug))
-    firmware_suffix += PicoRubyGaming::VMProfile.method_cache_suffix(options[:method_cache],
-      default: PicoRubyGaming::VMProfile.method_cache_default_for(debug: vm_debug))
-    firmware_suffix += '-vm-state-sram' if options[:vm_state] == 'sram'
-    firmware_suffix += "-#{options[:clock_profile]}" unless options[:clock_profile] == 'stock'
-    firmware_suffix += "-#{options[:display_output]}" if dvi
-    firmware_suffix += '-clock-check' if options[:clock_diagnostics]
-    firmware_suffix += '-audio-i2s' if options[:audio_output] == 'i2s'
-    firmware_suffix += '-battery-warning' if options[:battery_warning]
-    firmware_suffix += '-volume-knob' if options[:volume_knob]
-    firmware_suffix += "-audio-gain#{options[:audio_max_gain]}" unless options[:audio_max_gain] == 100
-    firmware_suffix += "-#{i2s_pin_variant}" if i2s_pin_variant
-    firmware_dir = File.join(build_root, "firmware-release#{firmware_suffix}")
-  end
+  firmware_dir = options[:firmware_dir]
   mruby_config = File.join(ROOT, 'mruby_config.rb')
 
   require_directory(picoruby_root, 'PicoRuby checkout')
@@ -286,102 +114,9 @@ def engine_workflow(argv)
   }
 
   if options[:firmware]
-    arm_toolchain = options[:arm_toolchain]
-    fail_with('Arm GNU Toolchain not found; pass --arm-toolchain PATH') unless arm_toolchain && Dir.exist?(arm_toolchain)
-    arm_gcc = File.join(arm_toolchain, "arm-none-eabi-gcc#{EXEEXT}")
-    arm_ld = File.join(arm_toolchain, "arm-none-eabi-ld#{EXEEXT}")
-    arm_ar = File.join(arm_toolchain, "arm-none-eabi-ar#{EXEEXT}")
-    require_file(arm_gcc, 'Arm C compiler')
-    require_file(arm_ld, 'Arm linker')
-    require_file(arm_ar, 'Arm archiver')
-
-    # mruby executes compiler commands unquoted; resolve via PATH when the toolchain path contains spaces.
-    use_bare_arm = arm_toolchain.include?(' ')
-    common_environment = common_environment.merge(
-      'ARM_TOOLCHAIN' => arm_toolchain,
-      'ARM_NONE_EABI_GCC' => use_bare_arm ? 'arm-none-eabi-gcc' : arm_gcc,
-      'ARM_NONE_EABI_LD' => use_bare_arm ? 'arm-none-eabi-ld' : arm_ld,
-      'ARM_NONE_EABI_AR' => use_bare_arm ? 'arm-none-eabi-ar' : arm_ar,
-      'PATH' => [arm_toolchain, common_environment['PATH']].compact.join(File::PATH_SEPARATOR)
-    )
-
-    vm_settings = {
-      'vm_opt' => options[:vm_opt],
-      'method_cache_entries' => options[:method_cache],
-      'vm_scope' => 'picoruby-mruby',
-      'picoruby_root' => picoruby_root,
-      'picoruby_revision' => PicoRubyGaming::Dependencies.revision(picoruby_root),
-      'arm_gcc' => arm_gcc,
-      'arm_version' => PicoRubyGaming::Dependencies.capture(arm_gcc, '--version'),
-      'game_optimize_for_speed' => true,
-      'debug' => ENV['PICORUBY_DEBUG'] || ENV['PICORB_DEBUG'],
-      'environment_flags' => %w[CFLAGS CXXFLAGS CPPFLAGS LDFLAGS HOST_CC].to_h { |key| [key, ENV[key]] },
-      'configuration' => [mruby_config, File.join(ROOT, 'tools/runtime_profile.rb'),
-                          File.join(ROOT, 'tools/build/vm_profile.rb'),
-                          File.join(ROOT, 'mrbgems/picoruby-game/mrbgem.rake')].to_h do |path|
-        [path, Digest::SHA256.file(path).hexdigest]
-      end
-    }
-    PicoRubyGaming::VMProfile.prepare(mruby_build_dir, vm_settings)
-    run_rake(common_environment, picoruby_root, 'build')
-    PicoRubyGaming::VMProfile.record(mruby_build_dir, vm_settings)
-
-    cmake_args = ['cmake', '-S', ROOT, '-B', firmware_dir]
-    if WINDOWS && ENV['CMAKE_GENERATOR'].to_s.empty?
-      if find_executable('ninja', common_environment['PATH'])
-        cmake_args.concat(['-G', 'Ninja'])
-      elsif find_executable('mingw32-make', common_environment['PATH'])
-        cmake_args.concat(['-G', 'MinGW Makefiles'])
-      elsif find_executable('make', common_environment['PATH'])
-        cmake_args.concat(['-G', 'Unix Makefiles'])
-      end
-    end
-    cmake_args.concat([
-      "-DCMAKE_BUILD_TYPE=#{options[:build_type]}",
-      "-DPICO_BOARD=#{options[:board]}",
-      "-DPICORUBY_ROOT=#{picoruby_root}",
-      "-DPICORUBY_BUILD_DIR=#{mruby_build_dir}",
-      "-DPICO_TOOLCHAIN_PATH=#{arm_toolchain}",
-      '-DPICO_NO_PICOTOOL=1'
-    ])
-    cmake_args.concat([
-      "-DGAME_ENABLE_PROFILING=#{options[:profiling] ? 'ON' : 'OFF'}",
-      "-DGAME_VM_STATE_REGION=#{options[:vm_state]}",
-      "-DGAME_CLOCK_PROFILE=#{options[:clock_profile]}",
-      "-DGAME_CLOCK_DIAGNOSTICS=#{options[:clock_diagnostics] ? 'ON' : 'OFF'}",
-      "-DGAME_DVI=#{dvi ? 'ON' : 'OFF'}",
-      "-DGAME_DVI_MIRROR=#{mirror ? 'ON' : 'OFF'}",
-      "-DGAME_BATTERY_WARNING=#{options[:battery_warning] ? 'ON' : 'OFF'}",
-      "-DGAME_AUDIO_VOLUME_KNOB=#{options[:volume_knob] ? 'ON' : 'OFF'}",
-      "-DGAME_AUDIO_MAX_GAIN=#{options[:audio_max_gain]}",
-      "-DGAME_AUDIO_I2S=#{options[:audio_output] == 'i2s' ? 'ON' : 'OFF'}",
-      "-DGAME_AUDIO_I2S_BCLK_PIN=#{options[:i2s_bclk]}",
-      "-DGAME_AUDIO_I2S_DATA_PIN=#{options[:i2s_data]}",
-      "-DGAME_TFT_SPI_HZ=#{(options[:tft_clock_mhz] || 75) * 1000000}",
-      "-DGAME_TFT_STRIPE_ROWS=#{options[:tft_stripe_rows] || 32}",
-      "-DGAME_DIRTY_RECT_MERGE_EXTRA_PIXELS=#{options[:dirty_merge_extra_pixels] || 256}",
-      '-DGAME_SPRITE_CACHE_BYTES=65536'
-    ])
-    run_command(common_environment, *cmake_args)
-    run_command(common_environment, 'cmake', '--build', firmware_dir)
+    common_environment = build_firmware(options, common_environment, mruby_build_dir)
   end
-
-  if options[:wasm]
-    wasm_config = File.join(ROOT, 'emulator', 'picoruby-wasm-gaming.rb')
-    require_file(wasm_config, 'PicoRuby WASM configuration')
-
-    # Use a project-owned config so the browser build is explicit and stable.
-    # The browser adapter implements Game over the standard upstream WASM gems.
-    wasm_environment = emscripten_environment(common_environment['PATH']).merge(
-      'PICORUBY_ROOT' => picoruby_root,
-      'CONFIG' => wasm_config
-    )
-    run_rake(wasm_environment, picoruby_root)
-    if options[:emulator]
-      run_command({}, RbConfig.ruby, File.join(ROOT, 'emulator', 'setup_runtime.rb'), picoruby_root,
-                  chdir: File.join(ROOT, 'emulator'))
-    end
-  end
+  build_wasm(options, common_environment) if options[:wasm]
 
   puts "\nEngine workflow complete."
   puts "Pico board: #{options[:board]}" if options[:firmware]
@@ -393,6 +128,111 @@ def engine_workflow(argv)
   puts "Clock diagnostics: #{options[:clock_diagnostics] ? 'on' : 'off'}" if options[:firmware]
   puts "Firmware: #{File.join(firmware_dir, 'pico_ruby_gaming.uf2')}" if options[:firmware]
   puts "WASM runtime: #{File.join(ROOT, 'emulator', 'picoruby')}" if options[:wasm] && options[:emulator]
+end
+
+def build_firmware(options, common_environment, mruby_build_dir)
+  picoruby_root = common_environment.fetch('PICORUBY_ROOT')
+  mruby_config = common_environment.fetch('MRUBY_CONFIG')
+  firmware_dir = options.fetch(:firmware_dir)
+  dvi = options[:display_output] != 'tft'
+  mirror = options[:display_output] == 'mirror'
+  arm_toolchain = options[:arm_toolchain]
+  fail_with('Arm GNU Toolchain not found; pass --arm-toolchain PATH') unless arm_toolchain && Dir.exist?(arm_toolchain)
+  arm_gcc = File.join(arm_toolchain, "arm-none-eabi-gcc#{EXEEXT}")
+  arm_ld = File.join(arm_toolchain, "arm-none-eabi-ld#{EXEEXT}")
+  arm_ar = File.join(arm_toolchain, "arm-none-eabi-ar#{EXEEXT}")
+  require_file(arm_gcc, 'Arm C compiler')
+  require_file(arm_ld, 'Arm linker')
+  require_file(arm_ar, 'Arm archiver')
+
+  # mruby executes compiler commands unquoted; resolve via PATH when the toolchain path contains spaces.
+  use_bare_arm = arm_toolchain.include?(' ')
+  common_environment = common_environment.merge(
+    'ARM_TOOLCHAIN' => arm_toolchain,
+    'ARM_NONE_EABI_GCC' => use_bare_arm ? 'arm-none-eabi-gcc' : arm_gcc,
+    'ARM_NONE_EABI_LD' => use_bare_arm ? 'arm-none-eabi-ld' : arm_ld,
+    'ARM_NONE_EABI_AR' => use_bare_arm ? 'arm-none-eabi-ar' : arm_ar,
+    'PATH' => [arm_toolchain, common_environment['PATH']].compact.join(File::PATH_SEPARATOR)
+  )
+
+  vm_settings = {
+    'vm_opt' => options[:vm_opt],
+    'method_cache_entries' => options[:method_cache],
+    'vm_scope' => 'picoruby-mruby',
+    'picoruby_root' => picoruby_root,
+    'picoruby_revision' => PicoRubyGaming::Dependencies.revision(picoruby_root),
+    'arm_gcc' => arm_gcc,
+    'arm_version' => PicoRubyGaming::Dependencies.capture(arm_gcc, '--version'),
+    'game_optimize_for_speed' => true,
+    'debug' => ENV['PICORUBY_DEBUG'] || ENV['PICORB_DEBUG'],
+    'environment_flags' => %w[CFLAGS CXXFLAGS CPPFLAGS LDFLAGS HOST_CC].to_h { |key| [key, ENV[key]] },
+    'configuration' => [mruby_config, File.join(ROOT, 'tools/runtime_profile.rb'),
+                        File.join(ROOT, 'tools/build/vm_profile.rb'),
+                        File.join(ROOT, 'mrbgems/picoruby-game/mrbgem.rake')].to_h do |path|
+      [path, Digest::SHA256.file(path).hexdigest]
+    end
+  }
+  PicoRubyGaming::VMProfile.prepare(mruby_build_dir, vm_settings)
+  run_rake(common_environment, picoruby_root, 'build')
+  PicoRubyGaming::VMProfile.record(mruby_build_dir, vm_settings)
+
+  cmake_args = ['cmake', '-S', ROOT, '-B', firmware_dir]
+  if WINDOWS && ENV['CMAKE_GENERATOR'].to_s.empty?
+    if find_executable('ninja', common_environment['PATH'])
+      cmake_args.concat(['-G', 'Ninja'])
+    elsif find_executable('mingw32-make', common_environment['PATH'])
+      cmake_args.concat(['-G', 'MinGW Makefiles'])
+    elsif find_executable('make', common_environment['PATH'])
+      cmake_args.concat(['-G', 'Unix Makefiles'])
+    end
+  end
+  cmake_args.concat([
+    "-DCMAKE_BUILD_TYPE=#{options[:build_type]}",
+    "-DPICO_BOARD=#{options[:board]}",
+    "-DPICORUBY_ROOT=#{picoruby_root}",
+    "-DPICORUBY_BUILD_DIR=#{mruby_build_dir}",
+    "-DPICO_TOOLCHAIN_PATH=#{arm_toolchain}",
+    '-DPICO_NO_PICOTOOL=1'
+  ])
+  cmake_args.concat([
+    "-DGAME_ENABLE_PROFILING=#{options[:profiling] ? 'ON' : 'OFF'}",
+    "-DGAME_VM_STATE_REGION=#{options[:vm_state]}",
+    "-DGAME_CLOCK_PROFILE=#{options[:clock_profile]}",
+    "-DGAME_CLOCK_DIAGNOSTICS=#{options[:clock_diagnostics] ? 'ON' : 'OFF'}",
+    "-DGAME_DVI=#{dvi ? 'ON' : 'OFF'}",
+    "-DGAME_DVI_MIRROR=#{mirror ? 'ON' : 'OFF'}",
+    "-DGAME_BATTERY_WARNING=#{options[:battery_warning] ? 'ON' : 'OFF'}",
+    "-DGAME_AUDIO_VOLUME_KNOB=#{options[:volume_knob] ? 'ON' : 'OFF'}",
+    "-DGAME_AUDIO_MAX_GAIN=#{options[:audio_max_gain]}",
+    "-DGAME_AUDIO_I2S=#{options[:audio_output] == 'i2s' ? 'ON' : 'OFF'}",
+    "-DGAME_AUDIO_I2S_BCLK_PIN=#{options[:i2s_bclk]}",
+    "-DGAME_AUDIO_I2S_DATA_PIN=#{options[:i2s_data]}",
+    "-DGAME_TFT_SPI_HZ=#{(options[:tft_clock_mhz] || 75) * 1000000}",
+    "-DGAME_TFT_STRIPE_ROWS=#{options[:tft_stripe_rows] || 32}",
+    "-DGAME_DIRTY_RECT_MERGE_EXTRA_PIXELS=#{options[:dirty_merge_extra_pixels] || 256}",
+    '-DGAME_SPRITE_CACHE_BYTES=65536'
+  ])
+  run_command(common_environment, *cmake_args)
+  run_command(common_environment, 'cmake', '--build', firmware_dir)
+  common_environment
+end
+
+def build_wasm(options, common_environment)
+  picoruby_root = common_environment.fetch('PICORUBY_ROOT')
+  wasm_config = File.join(ROOT, 'emulator', 'picoruby-wasm-gaming.rb')
+  require_file(wasm_config, 'PicoRuby WASM configuration')
+
+  # Use a project-owned config so the browser build is explicit and stable.
+  # The browser adapter implements Game over the standard upstream WASM gems.
+  wasm_environment = emscripten_environment(common_environment.fetch('PATH')).merge(
+    'PICORUBY_ROOT' => picoruby_root,
+    'CONFIG' => wasm_config
+  )
+  run_rake(wasm_environment, picoruby_root)
+  if options[:emulator]
+    run_command({}, RbConfig.ruby, File.join(ROOT, 'emulator', 'setup_runtime.rb'), picoruby_root,
+                chdir: File.join(ROOT, 'emulator'))
+  end
 end
 
 def game_workflow(argv)

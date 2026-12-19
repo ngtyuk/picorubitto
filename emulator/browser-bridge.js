@@ -27,8 +27,10 @@
       const directories = (await entries(root)).filter((item) => item.directory);
       const games = await Promise.all(directories.map(async ({ name }) => {
         const base = new URL(`${name}/`, root);
-        if (!(await entries(base)).some((item) => !item.directory && item.name === 'main.rb')) return null;
-        const assets = (await entries(new URL('assets/', base)))
+        const files = await entries(base);
+        if (!files.some(item => !item.directory && item.name === 'main.rb')) return null;
+        const hasAssets = files.some(item => item.directory && item.name === 'assets');
+        const assets = (hasAssets ? await entries(new URL('assets/', base)) : [])
           .filter((item) => !item.directory && /\.(raw|wav|pbf)$/i.test(item.name)).map((item) => item.name).sort();
         return { name, assets };
       }));

@@ -52,7 +52,7 @@ abort 'Cannot identify the PicoRuby build revision' unless status.success?
 version = File.read(File.join(picoruby_root, 'include', 'version.h'))[/PICORUBY_VERSION "([^"]+)"/, 1]
 funicular = File.read(File.join(picoruby_root, 'mrbgems', 'picoruby-funicular', 'mrblib', 'version.rb'))[/VERSION = '([^']+)'/, 1]
 runtime_inputs = required.map { |name| File.join(target_dir, name) } +
-  %w[emulator.js game_adapter.rb].map { |name| File.join(__dir__, name) }
+  %w[renderer3d.js emulator.js game_adapter.rb].map { |name| File.join(__dir__, name) }
 File.write(File.join(target_dir, 'version.json'), JSON.pretty_generate({
   picoruby: version, revision: revision.strip, funicular: funicular, bytecode: 'RITE0400',
   build: runtime_inputs.reduce(Digest::SHA256.new) { |hash, file| hash.update(File.binread(file)) }.hexdigest

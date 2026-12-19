@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Model3DModel = require('../../studio/model3d-model.js');
 
-// Exact same projection & screen-space edge function as emulator/emulator.js
+// Exact same projection & screen-space edge function as emulator/renderer3d.js
 function projectPico(vx, vy, vz) {
   const focal = 228.5;
   return { x: 160 + (vx * focal) / vz, y: 120 - (vy * focal) / vz };

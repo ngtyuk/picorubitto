@@ -353,12 +353,18 @@ python3 tests/native/texture_regression.py
 
 ### 既存の描画比較
 
+実機側の比較では `tests/native/renderer_source.py` が `src/game_3d.c` と分割前の
+`src/game_platform.c` から描画処理を取り出します。ブラウザ側は
+`tests/web/renderer-fixture.js` で現行のレンダラーを読み込みます。
+Canvasの組み込み文字を含む画素比較では、字形が一致する `026f4ec` を使います。
+
 旧版比較に必要なデータはGit履歴から`build/`へ生成します。固定コミットは各テストの
 比較基準です。過去のUF2や開発者のローカルファイルを用意する必要はありません。
 
 ```sh
 mkdir -p build/tests/font-baseline
 git show 219f244:emulator/emulator.js > build/tests/canvas-baseline.js
+git show 026f4ec:emulator/emulator.js > build/tests/canvas-text-baseline.js
 git show 692f2c0:emulator/emulator.js > build/tests/3d-baseline.js
 git show 41a47ed:emulator/emulator.js > build/tests/triangle-baseline.js
 git show 6acee9e:emulator/emulator.js > build/tests/model-shared-baseline.js

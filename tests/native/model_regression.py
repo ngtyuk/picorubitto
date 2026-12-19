@@ -3,6 +3,7 @@
 import os
 import json
 from pathlib import Path
+from renderer_source import RENDERER
 import subprocess
 import tempfile
 
@@ -114,7 +115,7 @@ with tempfile.TemporaryDirectory(prefix='game-model-test-') as temporary:
 
     # Retained transforms can move only a suffix past the fixed-point limit.
     # Exercise the production wireframe fallback, including its earlier prefix.
-    platform = (root/'src/game_platform.c').read_text()
+    platform = RENDERER.read_text()
     start = platform.index('\ngame_3d_draw_wireframe(')+1
     end = platform.index('\n}',start)+2
     fallback = r'''

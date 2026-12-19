@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Compare all triangle scan experiments with 41a47ed, including full dirty/depth."""
 from pathlib import Path
+from renderer_source import RENDERER, renderer_parts
 import os
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
 old = subprocess.check_output(['git', 'show', '41a47ed:src/game_platform.c'], cwd=root, text=True)
-current = (root / 'src/game_platform.c').read_text()
+current = RENDERER.read_text()
 header = r'''
 #include <assert.h>
 #include <math.h>
@@ -143,8 +144,7 @@ external=['game_3d_supported','game_3d_begin_frame','game_3d_set_viewport','game
 with tempfile.TemporaryDirectory(prefix='game-triangles-') as directory:
     directory=Path(directory);objects=[]
     for name,text,mode in [('old',old,0),('ref',current,0),('rows',current,1),('spans',current,2),('blocks',current,3)]:
-        prefix=text[text.index('struct game_3d_camera {'):text.index('struct game_font {')]
-        renderer=text[text.index('\nbool\ngame_3d_supported('):text.index('\nbool\ngame_display_fill_rect(')]
+        prefix, renderer = renderer_parts(text)
         marker='\ngame_3d_fixed_edge('
         start=renderer.index(marker);brace=renderer.index('\n{',start)+2
         renderer=renderer[:brace]+'\n  edge_calls++;'+renderer[brace:]

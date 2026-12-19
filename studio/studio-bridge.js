@@ -4,13 +4,6 @@ window.StudioBridge = { start: createStudioBridge };
 function createStudioBridge() {
   const t = (ja, en) => window.StudioI18n.t(ja, en);
 
-  const DEFAULT_SOURCE = [
-    "require 'game'", '', 'Game.init', '', 'loop do',
-    '  Game::Display.clear(0x0000)',
-    "  Game::Display.text(88, 110, 'Hello, world!', 0xffff)",
-    '  Game::Display.present', '  Game.tick(30)', 'end', ''
-  ].join('\n');
-
   const editor = document.getElementById('editor');
   const lineNumbers = document.getElementById('line-numbers');
   const editorHighlight = document.getElementById('editor-highlight');
@@ -357,7 +350,7 @@ function createStudioBridge() {
   function applyProject(project) {
     state.projectName = project.projectName || 'my-game';
     projectNameInput.value = state.projectName;
-    editor.value = project.source || DEFAULT_SOURCE;
+    editor.value = project.source || store.DEFAULT_SOURCE;
     state.assetErrors = [];
     applyAssets(project.assets);
     reportAssets(); updateEditorDecorations(); scheduleSyntaxCheck();
@@ -507,7 +500,7 @@ function createStudioBridge() {
     },
     newProject() {
       if (!window.confirm(t('現在のコードと素材を新規プロジェクトで置き換えますか？', 'Replace the current code and assets with a new project?'))) return;
-      applyProject({ projectName: 'my-game', source: DEFAULT_SOURCE, assets: [] });
+      applyProject(store.defaultProject());
       state.lastBuild = null; stopPreview(); scheduleSave(true);
     }
   });
@@ -613,7 +606,7 @@ function createStudioBridge() {
     const db = await store.openDb();
     state.dbReady = !!db;
     const saved = await store.load();
-    applyProject(saved || { projectName: 'my-game', source: DEFAULT_SOURCE, assets: [] });
+    applyProject(saved || store.defaultProject());
     projectLoaded = true;
     publish({ ready: true });
     if (!state.dbReady) publish({ save: t('保存エラー', 'Save failed') });
