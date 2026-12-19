@@ -347,7 +347,10 @@
     return a < b ? `${a}:${b}` : `${b}:${a}`;
   }
 
-  class Model3DModel {
+  const EditHistory = typeof module !== 'undefined' && module.exports
+    ? require('./edit-history.js') : root.EditHistory;
+
+  class Model3DModel extends EditHistory {
     static MAX_VERTICES = 256;
     static MAX_TRIANGLES = 1024;
     static MAX_EDGES = 2048;
@@ -360,6 +363,7 @@
     static rgb565ToCss = rgb565ToCss;
 
     constructor(data = {}) {
+      super();
       this.name = typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'cube';
       this.edgeColor = normalizeHex(data.edgeColor, '#493b32');
       this.depthTest = data.depthTest !== false;
@@ -369,9 +373,6 @@
       this.selectedVertex = 0;
       this.selectedEdge = -1;
       this.selectedTriangle = -1;
-      this.undoStack = [];
-      this.redoStack = [];
-      this.batch = null;
 
       if (Array.isArray(data.vertices) && data.vertices.length) {
         this.loadDirectMesh(data);
@@ -470,53 +471,6 @@
         triangles: this.triangles.map((t) => ({ a: t.a, b: t.b, c: t.c, color: t.color })),
         edges: this.edges.map((e) => [e[0], e[1]])
       };
-    }
-
-    remember(before) {
-      this.undoStack.push(before);
-      this.redoStack = [];
-      while (this.undoStack.length > Model3DModel.MAX_HISTORY) this.undoStack.shift();
-    }
-
-    beginBatch() {
-      this.endBatch();
-      this.batch = { before: this.snapshot(), changed: false };
-    }
-
-    endBatch() {
-      if (!this.batch) return false;
-      const changed = this.batch.changed;
-      if (changed) this.remember(this.batch.before);
-      this.batch = null;
-      return changed;
-    }
-
-    mutate(fn) {
-      if (this.batch) {
-        const result = fn();
-        if (result !== false) this.batch.changed = true;
-        return result;
-      }
-      const before = this.snapshot();
-      const result = fn();
-      if (result !== false) this.remember(before);
-      return result;
-    }
-
-    undo() {
-      this.endBatch();
-      if (!this.undoStack.length) return false;
-      this.redoStack.push(this.snapshot());
-      this.restore(this.undoStack.pop());
-      return true;
-    }
-
-    redo() {
-      this.endBatch();
-      if (!this.redoStack.length) return false;
-      this.undoStack.push(this.snapshot());
-      this.restore(this.redoStack.pop());
-      return true;
     }
 
     /* ---- Vertex operations ---- */

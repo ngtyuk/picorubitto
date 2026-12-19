@@ -84,9 +84,9 @@ try {
     : page === 'pixel'
     ? ['studio-store.js', 'pixel-art-model.js', 'pixel-editor.js', 'tool-page-bridge.js']
     : page === 'model3d'
-    ? ['studio-store.js', 'model3d-model.js', 'model3d-editor.js', 'tool-page-bridge.js']
+    ? ['studio-store.js', 'edit-history.js', 'model3d-model.js', 'model3d-editor.js', 'tool-page-bridge.js']
     : page === 'bgm'
-    ? ['studio-store.js', 'bgm-model.js', 'bgm-synth.js', 'bgm-editor.js', 'tool-page-bridge.js']
+    ? ['studio-store.js', 'edit-history.js', 'bgm-model.js', 'bgm-synth.js', 'bgm-editor.js', 'tool-page-bridge.js']
     : page === 'runner' ? ['../emulator/system-screen.js', 'key-config.js', 'runner-bridge.js']
     : page === 'docs' ? ['vendor/marked/marked.umd.js', 'docs-bridge.js'] : ['system-screen.js', 'browser-bridge.js'];
   for (const script of pageScripts) await window.GamingWeb.loadScript(script);

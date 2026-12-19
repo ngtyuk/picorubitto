@@ -62,7 +62,10 @@
     };
   }
 
-  class BgmModel {
+  const EditHistory = typeof module !== 'undefined' && module.exports
+    ? require('./edit-history.js') : root.EditHistory;
+
+  class BgmModel extends EditHistory {
     static MIN_BPM = 40;
     static MAX_BPM = 240;
     static MIN_BARS = 1;
@@ -102,6 +105,7 @@
     }
 
     constructor(data = {}) {
+      super();
       this.name = typeof data.name === 'string' && data.name.trim() ? data.name : 'bgm';
       this.bpm = this.normalizeBpm(data.bpm ?? 120);
       this.bars = this.normalizeBars(data.bars ?? 4);
@@ -112,9 +116,6 @@
       this.tracks = this.normalizeTracks(data.tracks);
       const melodyIds = this.melodyTracks().map((track) => track.id);
       this.selectedTrackId = melodyIds.includes(data.selectedTrackId) ? data.selectedTrackId : melodyIds[0];
-      this.undoStack = [];
-      this.redoStack = [];
-      this.batch = null;
     }
 
     normalizeBpm(value) {
@@ -271,53 +272,6 @@
         name: this.name,
         ...this.snapshot()
       };
-    }
-
-    remember(before) {
-      this.undoStack.push(before);
-      this.redoStack = [];
-      while (this.undoStack.length > BgmModel.MAX_HISTORY) this.undoStack.shift();
-    }
-
-    beginBatch() {
-      this.endBatch();
-      this.batch = { before: this.snapshot(), changed: false };
-    }
-
-    endBatch() {
-      if (!this.batch) return false;
-      const changed = this.batch.changed;
-      if (changed) this.remember(this.batch.before);
-      this.batch = null;
-      return changed;
-    }
-
-    mutate(fn) {
-      if (this.batch) {
-        const result = fn();
-        if (result !== false) this.batch.changed = true;
-        return result;
-      }
-      const before = this.snapshot();
-      const result = fn();
-      if (result !== false) this.remember(before);
-      return result;
-    }
-
-    undo() {
-      this.endBatch();
-      if (!this.undoStack.length) return false;
-      this.redoStack.push(this.snapshot());
-      this.restore(this.undoStack.pop());
-      return true;
-    }
-
-    redo() {
-      this.endBatch();
-      if (!this.redoStack.length) return false;
-      this.undoStack.push(this.snapshot());
-      this.restore(this.redoStack.pop());
-      return true;
     }
 
     setBpm(bpm) {
