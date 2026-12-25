@@ -149,6 +149,7 @@ with tempfile.TemporaryDirectory(prefix='game-model-work-') as temporary:
     binary = directory / 'audit'
     subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-g', '-fsanitize=address,undefined',
                     '-DMRB_INT64', '-DMRB_NO_BOXING', '-DMRB_UTF8_STRING',
+                    '-DMRB_BASELINE_PROFILE=1', '-DKHASH_INITIAL_SIZE=16', '-DMRB_NO_METHOD_CACHE',
                     '-I'+str(mruby/'include'), '-I'+str(build/'minimum-profile/include'),
                     '-I'+str(root/'include'), str(source), str(library), '-lm', '-o', str(binary)], check=True)
     subprocess.run([str(binary), str(rom)], check=True, timeout=120)

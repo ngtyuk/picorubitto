@@ -10,6 +10,13 @@ $LOADED_FEATURES << 'js.rb'
 module JS
   class Object; end
 end
+unless defined?(Task)
+  class Task
+    def self.current
+      Thread.current
+    end
+  end
+end
 $LOAD_PATH.unshift(framework)
 %w[0_tags version environment_inquirer funicular debug styles vdom differ runtime view_context component].each { |name| require name }
 require_relative '../../web/components'
@@ -99,6 +106,7 @@ class StudioUnderTest < StudioComponent
 
   # Keep real Funicular state normalization/patching, without a browser DOM.
   def re_render; end
+  def render_update; end
 end
 
 class WebComponentsTest < Minitest::Test

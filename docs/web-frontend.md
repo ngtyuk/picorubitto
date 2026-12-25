@@ -34,7 +34,7 @@ Markedで表示します。本文の正本はMarkdownのまま管理します。
 | `emulator/browser-bridge.js` | HTTPのディレクトリ一覧・ソース取得、ゲームの起動 |
 | `emulator/emulator.js` | ゲーム実行用のCanvas・音声・入力・保存バックエンド |
 
-Funicular 0.5.2の`tag(:main, ...)`などで要素を作り、状態は`state[:key]`で参照します。
+Funicular 0.6.0の`tag(:main, ...)`などで要素を作り、状態は`state[:key]`で参照します。
 状態の表示にはFunicularの`patch`を使います。ブラウザ側からの通知は`GamingWeb.emit`の
 JSONイベントを通し、Ruby側で表示状態へ反映します。Studioのビルド・構文チェック・ZIP
 作成の順序はRuby側で管理し、MRBや素材のバイナリはJavaScript側に保持します。

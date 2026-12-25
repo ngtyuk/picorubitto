@@ -51,9 +51,11 @@ for entries in [0, 256]:
         rom = directory / 'probe.mrb'
         subprocess.run([str(build / 'mrbc/default/bin/mrbc'), '-o', str(rom), str(directory / 'probe.rb')], check=True)
         flags = ['-DMRB_INT64', '-DMRB_NO_BOXING', '-DMRB_UTF8_STRING',
-                 '-DMRB_CONSTRAINED_BASELINE_PROFILE=1', '-DPICORB_VM_MRUBY']
+                 '-DMRB_BASELINE_PROFILE=1', '-DKHASH_INITIAL_SIZE=16', '-DPICORB_VM_MRUBY']
         if entries:
             flags.append(f'-DMRB_METHOD_CACHE_SIZE={entries}')
+        else:
+            flags.append('-DMRB_NO_METHOD_CACHE')
         binary = directory / 'probe'
         subprocess.run([os.environ.get('CC', 'cc'), '-g', '-fsanitize=address,undefined', *flags,
                         '-I'+str(mruby / 'include'), '-I'+str(build / 'minimum-profile/include'),

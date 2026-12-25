@@ -87,7 +87,7 @@ ruby tools/build/workflow.rb setup
 ruby tools/build/workflow.rb doctor
 ```
 
-`setup` downloads PicoRuby **4.0.5**, its Funicular **0.5.2** submodule, Pico SDK
+`setup` downloads PicoRuby **4.1.0**, its Funicular **0.6.0** and Spinel submodules, Pico SDK
 **2.3.1**, and the pinned FatFs SD port into `deps/`. It also initializes the
 required submodules. You do not need to clone PicoRuby separately.
 

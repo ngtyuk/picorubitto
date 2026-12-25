@@ -153,12 +153,14 @@ for entries in [0, 256]:
         rom = directory / 'probe.mrb'
         subprocess.run([str(build / 'mrbc/default/bin/mrbc'), '-o', str(rom), str(directory / 'probe.rb')], check=True)
         flags = ['-g', '-fsanitize=address,undefined', '-DMRB_INT64', '-DMRB_NO_BOXING',
-                 '-DMRB_UTF8_STRING', '-DMRB_CONSTRAINED_BASELINE_PROFILE=1',
+                 '-DMRB_UTF8_STRING', '-DMRB_BASELINE_PROFILE=1', '-DKHASH_INITIAL_SIZE=16',
                  '-DPICORB_VM_MRUBY', '-DPICORB_ALLOC_ESTALLOC', '-DESTALLOC_ALIGNMENT=8',
                  '-I'+str(mruby / 'include'), '-I'+str(build / 'minimum-profile/include'),
                  '-I'+str(machine / 'include'), '-I'+str(root / 'include')]
         if entries:
             flags.append(f'-DMRB_METHOD_CACHE_SIZE={entries}')
+        else:
+            flags.append('-DMRB_NO_METHOD_CACHE')
         compiler = os.environ.get('CC', 'cc')
         for sram in [0, 1]:
             objects = []

@@ -114,6 +114,10 @@ try {
   if (module.ccall('picorb_init', 'number', [], []) !== 0) throw new Error(uiText('PicoRubyを初期化できません', 'Could not initialize PicoRuby'));
   module.ccall('picorb_create_task', 'number', ['string'], [sources.join('\n')]);
   let lastTick = performance.now();
+  module.picorubySyncTick = function() {
+    const now = performance.now();
+    while (now - lastTick >= 4) { module._mrb_tick_wasm(); lastTick += 4; }
+  };
   function step() {
     const now = performance.now();
     let ticks = 0;

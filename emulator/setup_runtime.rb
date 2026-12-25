@@ -29,19 +29,21 @@ required.each do |name|
   source = File.join(source_dir, name)
   target = File.join(target_dir, name)
   if name == 'init.iife.js'
-    # The upstream runner spends 16ms in a synchronous batch and then uses a
-    # zero-delay timer. In browsers that combination produces roughly 20.8ms
-    # runner periods, which turns Game.tick(60) into an accidental 48 FPS cap.
-    # The emulator is a visual game target, so align scheduler turns with the
-    # browser's refresh cycle instead.
+    # PicoRuby 4.1+ uses a MessageChannel + idle timer scheduler with
+    # picorubyWake/picorubySyncTick. Keep the upstream runner verbatim when
+    # present; fall back to patching the legacy 4.0.x setTimeout scheduler.
     contents = File.read(source)
-    timer_call = '        setTimeout(run, delay);'
-    frame_call = '        requestAnimationFrame(run);'
-    contents = contents.sub(timer_call, frame_call) unless contents.include?(frame_call)
-    unless contents.include?(frame_call)
-      abort 'PicoRuby WASM scheduler format is unsupported; expected setTimeout(run, delay)'
+    if contents.include?('Module.picorubyWake')
+      File.write(target, contents)
+    else
+      timer_call = '        setTimeout(run, delay);'
+      frame_call = '        requestAnimationFrame(run);'
+      contents = contents.sub(timer_call, frame_call) unless contents.include?(frame_call)
+      unless contents.include?(frame_call)
+        abort 'PicoRuby WASM scheduler format is unsupported'
+      end
+      File.write(target, contents)
     end
-    File.write(target, contents)
   else
     FileUtils.cp(source, target)
   end

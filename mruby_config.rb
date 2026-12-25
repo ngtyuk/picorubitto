@@ -68,7 +68,7 @@ MRuby::CrossBuild.new('pico-gaming') do |conf|
     ENV.fetch('GAME_METHOD_CACHE_SIZE', PicoRubyGaming::VMProfile.method_cache_default_for(debug: vm_debug).to_s))
   conf.cc.include_paths << File.join(picoruby_root, 'include')
   conf.cc.include_paths << File.join(picoruby_root, 'mrbgems', 'mruby-compiler', 'include')
-  conf.cc.include_paths << File.join(picoruby_root, 'mrbgems', 'mruby-compiler', 'lib', 'prism', 'include')
+  conf.cc.include_paths << File.join(picoruby_root, 'mrbgems', 'mruby-compiler', 'vendor', 'prism', 'include')
   conf.cc.include_paths << File.join(picoruby_root, 'mrbgems', 'picoruby-mruby', 'include')
   conf.cc.include_paths << File.join(picoruby_root, 'mrbgems', 'picoruby-mruby', 'lib', 'mruby', 'include')
   conf.cc.include_paths << File.join(picoruby_root, 'mrbgems', 'picoruby-machine', 'include')
@@ -77,7 +77,7 @@ MRuby::CrossBuild.new('pico-gaming') do |conf|
   # The game runtime owns storage and cartridge paths in C. Keep the
   # require surface needed by precompiled games without interactive devices.
   conf.gem core: 'picoruby-require'
-  conf.gem core: 'picoruby-rng'
+  conf.gem core: 'picoruby-random'
   PicoRubyGaming::RuntimeProfile.add_ruby_gems(conf,
     File.join(picoruby_root, 'mrbgems', 'picoruby-mruby', 'lib', 'mruby'))
   PicoRubyGaming::RuntimeProfile.add_common_gems(conf, game_root)

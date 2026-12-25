@@ -46,7 +46,7 @@ npx wrangler deploy
 `--sample`を省くとサンプルは配信されません。ゲームのソースと素材はエンジンとは別に
 管理します。Picocraftは[専用リポジトリ](https://github.com/ngtyuk/picocraft)で公開しています。
 
-PicoRuby 4.0.5の`RITE0400`形式でROMを生成します。
+PicoRuby 4.1.0の`RITE0400`形式でROMを生成します。
 
 ## 使い方
 

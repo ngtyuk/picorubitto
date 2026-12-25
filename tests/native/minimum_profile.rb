@@ -7,7 +7,7 @@ require File.join(ENV.fetch('GAME_PROJECT_ROOT'), 'tools', 'build', 'vm_profile.
 MRuby::Build.new('minimum-profile') do |conf|
   conf.toolchain :gcc
   conf.cc.defines.concat(%w[MRB_INT64 MRB_NO_BOXING MRB_UTF8_STRING
-                            MRB_CONSTRAINED_BASELINE_PROFILE=1 PICORB_VM_MRUBY])
+                            MRB_BASELINE_PROFILE=1 KHASH_INITIAL_SIZE=16 PICORB_VM_MRUBY])
   conf.gem core: 'mruby-bin-mruby'
   PicoRubyGaming::VMProfile.configure_method_cache(conf, ENV.fetch('GAME_METHOD_CACHE_SIZE', '0'))
   PicoRubyGaming::RuntimeProfile.add_ruby_gems(conf, MRUBY_ROOT)

@@ -19,6 +19,7 @@ MRuby::CrossBuild.new('mrbc-wasm-browser') do |conf|
   conf.linker.flags << '-sEXPORT_ES6=1'
   conf.linker.flags << '-sENVIRONMENT=web,worker'
   conf.linker.flags << '-sALLOW_MEMORY_GROWTH=1'
+  conf.linker.flags << '-sSTACK_SIZE=8MB'
   conf.linker.flags << '-sFORCE_FILESYSTEM=1'
   conf.linker.flags << '-sEXPORTED_RUNTIME_METHODS=["callMain","FS"]'
   conf.linker.flags << '-sEXPORTED_FUNCTIONS=["_main"]'
