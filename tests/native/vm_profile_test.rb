@@ -52,19 +52,24 @@ class VMProfileTest < Minitest::Test
   end
 
   def test_only_mruby_core_compiler_changes
-    vm = OpenStruct.new(cc: OpenStruct.new(flags: [['-Os', '-fno-unroll-loops'], '-fshort-enums']))
+    build = OpenStruct.new(defines: ['MRB_BASELINE_PROFILE=1'])
+    vm = OpenStruct.new(cc: OpenStruct.new(flags: [['-Os', '-fno-unroll-loops'], '-fshort-enums']), build: build)
     game = OpenStruct.new(cc: OpenStruct.new(flags: ['-Os', '-O2']))
-    conf = OpenStruct.new(gems: { 'picoruby-mruby' => vm, 'picoruby-game' => game })
+    conf = OpenStruct.new(defines: build.defines, gems: { 'picoruby-mruby' => vm, 'picoruby-game' => game })
     Profile.configure(conf, 'speed')
+    Profile.configure_method_cache(conf, 256)
+    # Simulate upstream picoruby-mruby adding its default 64-entry cache during gem setup.
+    build.defines << 'MRB_METHOD_CACHE_SIZE=64'
     vm.build_config_initializer.call(vm)
     assert_equal ['-fno-unroll-loops', '-fshort-enums', '-O2'], vm.cc.flags
     assert_equal ['-Os', '-O2'], game.cc.flags
+    assert_equal ['MRB_BASELINE_PROFILE=1', 'MRB_METHOD_CACHE_SIZE=256'], build.defines
   end
 
   def test_method_cache_is_build_wide_and_has_separate_outputs
-    conf = OpenStruct.new(defines: [])
+    conf = OpenStruct.new(defines: ['MRB_METHOD_CACHE_SIZE=64'])
     Profile.configure_method_cache(conf, 0)
-    assert_empty conf.defines
+    assert_equal ['MRB_NO_METHOD_CACHE'], conf.defines
     Profile.configure_method_cache(conf, 256)
     assert_equal ['MRB_METHOD_CACHE_SIZE=256'], conf.defines
     assert_equal '-method-cache-off', Profile.method_cache_suffix(0)

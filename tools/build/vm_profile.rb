@@ -58,7 +58,7 @@ module PicoRubyGaming
     def configure(conf, name)
       validate(name)
       return if name == 'size'
-      conf.gems['picoruby-mruby'].build_config_initializer = proc do |spec|
+      chain_picoruby_mruby_initializer(conf) do |spec|
         spec.cc.flags.flatten!
         spec.cc.flags.reject! { |flag| flag.match?(/\A-O(?:[0-3sgz]|fast)\z/) }
         spec.cc.flags << '-O2'
@@ -75,8 +75,25 @@ module PicoRubyGaming
 
     def configure_method_cache(conf, value)
       size = method_cache_size(value)
-      # This changes sizeof(mrb_state): use build-wide defines for every gem.
-      conf.defines << "MRB_METHOD_CACHE_SIZE=#{size}" if size.positive?
+      # This changes sizeof(mrb_state): use build-wide defines for every gem,
+      # replacing any default cache entry added by upstream picoruby-mruby.
+      apply = proc do |defines|
+        defines.reject! { |d| d == 'MRB_NO_METHOD_CACHE' || d.start_with?('MRB_METHOD_CACHE_SIZE=') }
+        defines << (size.positive? ? "MRB_METHOD_CACHE_SIZE=#{size}" : 'MRB_NO_METHOD_CACHE')
+      end
+      apply.call(conf.defines)
+      if conf.respond_to?(:gems) && conf.gems && conf.gems['picoruby-mruby']
+        chain_picoruby_mruby_initializer(conf) { |spec| apply.call(spec.build.defines) }
+      end
+    end
+
+    def chain_picoruby_mruby_initializer(conf, &block)
+      gem_spec = conf.gems['picoruby-mruby']
+      previous = gem_spec.build_config_initializer
+      gem_spec.build_config_initializer = proc do |spec|
+        previous.call(spec) if previous
+        block.call(spec)
+      end
     end
 
     def method_cache_suffix(value, default: DEFAULT_METHOD_CACHE_SIZE)

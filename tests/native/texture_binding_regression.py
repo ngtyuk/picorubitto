@@ -242,7 +242,8 @@ with tempfile.TemporaryDirectory(prefix='game-texture-binding-') as temporary:
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
                     '-Wno-unused-parameter',
                     '-g', '-fsanitize=address,undefined', '-DMRB_INT64', '-DMRB_NO_BOXING',
-                    '-DMRB_UTF8_STRING', '-DMRB_CONSTRAINED_BASELINE_PROFILE=1',
+                    '-DMRB_UTF8_STRING', '-DMRB_BASELINE_PROFILE=1', '-DKHASH_INITIAL_SIZE=16',
+                    '-DMRB_NO_METHOD_CACHE',
                     '-DPICORB_VM_MRUBY', '-I'+str(mruby / 'include'),
                     '-I'+str(build / 'minimum-profile/include'), str(source), str(library),
                     '-lm', '-o', str(binary)], check=True)

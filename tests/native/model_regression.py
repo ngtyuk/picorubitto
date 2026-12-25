@@ -97,6 +97,7 @@ with tempfile.TemporaryDirectory(prefix='game-model-test-') as temporary:
     binary = directory / 'model-test'
     subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-g', '-fsanitize=address,undefined',
                     '-DMRB_INT64', '-DMRB_NO_BOXING', '-DMRB_UTF8_STRING',
+                    '-DMRB_BASELINE_PROFILE=1', '-DKHASH_INITIAL_SIZE=16', '-DMRB_NO_METHOD_CACHE',
                     '-I'+str(mruby/'include'), '-I'+str(build/'minimum-profile/include'),
                     '-I'+str(root/'include'), str(source),
                     str(root/'mrbgems/picoruby-game/src/mruby/model.c'), str(library),

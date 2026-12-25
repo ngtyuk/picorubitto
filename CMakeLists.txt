@@ -141,7 +141,7 @@ set(MRUBY_INCLUDE "${PICORUBY_BUILD_DIR}/include")
 set(PICORUBY_PLATFORM_SOURCES
   "${PICORUBY_ROOT}/mrbgems/picoruby-mruby/ports/rp2040/custom_ro_data.c"
   "${PICORUBY_ROOT}/mrbgems/picoruby-require/ports/rp2040/platform.c"
-  "${PICORUBY_ROOT}/mrbgems/picoruby-rng/ports/rp2040/rng.c"
+  "${PICORUBY_ROOT}/mrbgems/picoruby-random/ports/rp2040/random.c"
 )
 
 add_executable(pico_ruby_gaming
@@ -211,7 +211,8 @@ target_compile_definitions(pico_ruby_gaming PRIVATE
   PICORB_ALLOC_ALIGN=8
   MRB_INT64=1
   MRB_NO_BOXING=1
-  MRB_CONSTRAINED_BASELINE_PROFILE=1
+  MRB_BASELINE_PROFILE=1
+  KHASH_INITIAL_SIZE=16
   ESTALLOC_ALIGNMENT=8
   MRB_32BIT=1
   MRB_USE_CUSTOM_RO_DATA_P=1
@@ -230,6 +231,8 @@ if(PICO_BOARD STREQUAL "waveshare_rp2350_pizero")
 endif()
 if(NOT GAME_METHOD_CACHE_SIZE STREQUAL "0")
   target_compile_definitions(pico_ruby_gaming PRIVATE MRB_METHOD_CACHE_SIZE=${GAME_METHOD_CACHE_SIZE})
+else()
+  target_compile_definitions(pico_ruby_gaming PRIVATE MRB_NO_METHOD_CACHE)
 endif()
 if(GAME_VM_STATE_REGION STREQUAL "sram")
   target_compile_definitions(pico_ruby_gaming PRIVATE GAME_VM_STATE_SRAM=1)
@@ -304,8 +307,8 @@ target_include_directories(pico_ruby_gaming PRIVATE
   "${PICORUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/include"
   "${PICORUBY_ROOT}/mrbgems/picoruby-require/include"
   "${PICORUBY_ROOT}/mrbgems/mruby-compiler/include"
-  "${PICORUBY_ROOT}/mrbgems/mruby-compiler/lib/prism/include"
   "${PICORUBY_BUILD_DIR}/../prism/include"
+  "${PICORUBY_ROOT}/mrbgems/mruby-compiler/vendor/prism/include"
   "${PICORUBY_ROOT}/mrbgems/picoruby-machine/include"
   "${PICORUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/mrbgems/mruby-task/include"
   "${MRUBY_INCLUDE}"

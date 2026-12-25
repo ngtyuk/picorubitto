@@ -1,22 +1,28 @@
 {
   "picoruby": {
-    "version": "4.0.5",
+    "version": "4.1.0",
     "url": "https://github.com/picoruby/picoruby.git",
     "path": "deps/picoruby",
-    "ref": "4.0.5",
-    "revision": "604666ec366bd9c597756e3d671bfa4c378f165d",
+    "ref": "4.1.0",
+    "revision": "09dbb9d040f47916896aae265a44b62241381e14",
     "submodules": [
       "mrbgems/picoruby-mruby/lib/mruby",
       "mrbgems/picoruby-machine/lib/estalloc",
       "mrbgems/mruby-compiler",
       "mrbgems/mruby-bin-mrbc",
-      "mrbgems/picoruby-funicular"
+      "mrbgems/picoruby-funicular",
+      "mrbgems/picoruby-aot/lib/spinel"
     ],
     "components": {
       "Funicular": {
-        "version": "0.5.2",
+        "version": "0.6.0",
         "path": "mrbgems/picoruby-funicular",
-        "revision": "fe7f88700a201e80269a3e54221770b9ca0025f4"
+        "revision": "abd33f988cfde7e280fdf3c90c26e502fcbad567"
+      },
+      "Spinel": {
+        "version": "AOT type oracle",
+        "path": "mrbgems/picoruby-aot/lib/spinel",
+        "revision": "4a362facb4e9179083ef441d774736abdb8faf3f"
       }
     }
   },

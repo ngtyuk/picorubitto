@@ -3,7 +3,7 @@
 require 'rbconfig'
 
 if !RbConfig::CONFIG['EXEEXT'].empty?
-  # Upstream PicoRuby 4.0.5 sets mrbcfile without exefile(), omitting .exe on Windows.
+  # Upstream PicoRuby 4.1.0 sets mrbcfile without exefile(), omitting .exe on Windows.
   if defined?(MRuby::Build) &&
      MRuby::Build.method_defined?(:build_mrbc_exec) &&
      !MRuby::Build.const_defined?(:PICORUBITTO_WINDOWS_MRBC_COMPAT, false)

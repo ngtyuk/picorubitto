@@ -16,8 +16,8 @@
  PSRAM      Web Audio / ブラウザ保存
 ```
 
-依存バージョンとROM形式は[依存バージョン](dependencies.md)で管理します。PicoRuby 4.0.5の
-mruby構成を実機・WASM・ホスト/ブラウザコンパイラで揃えます。
+依存バージョンとROM形式は[依存バージョン](dependencies.md)で管理します。PicoRuby 4.1.0の
+mruby構成を実機・WASM・ホスト/ブラウザコンパイラで揃えます。WASMビルドでは`conf.aot`（Spinel）を有効化し、FunicularやJSONなど対象gemの型付きメソッドをCへAOTコンパイルします。
 
 ## Waveshare RP2350-PiZeroのボード設定
 
@@ -116,8 +116,7 @@ Debugの省略時は0（無効）です。明示した0はReleaseでも無効と
 64・128・512・1024件も比較用に選択でき、WASMだけのビルドには有効件数を指定できません。
 WASMのキャッシュは上流の既定設定を維持します。Ruby／Game APIやROM形式は変えません。
 
-`MRB_METHOD_CACHE_SIZE`をビルド全体へ指定すると、mrubyのヘッダーが最小構成の
-`MRB_NO_METHOD_CACHE`を解除します。`sizeof(mrb_state)`が変わるため、VMコアだけでなく
+`MRB_METHOD_CACHE_SIZE`をビルド全体へ指定すると、上流`picoruby-mruby`の既定値（64件）を置き換えます。0指定時は`MRB_NO_METHOD_CACHE`を明示して無効化します。`sizeof(mrb_state)`が変わるため、VMコアだけでなく
 全gemとCMakeでコンパイルする実機コードを揃えます。CMakeは`gaming-build.json`の
 `method_cache_entries`から同じ定義を取り込み、起動コードでも設定の一致をコンパイル時に確認します。
 件数を持たない古い記録ではリンクせず、workflowで再ビルドします。
@@ -127,7 +126,7 @@ WASMのキャッシュは上流の既定設定を維持します。Ruby／Game A
 別件数には`-method-cache512`等を付け、以前の無効な通常ライブラリもビルド記録で識別して
 再生成します。ホストコンパイラは通常の出力を優先し、旧比較出力もフォールバックに使います。
 起動ログの`VM:`は`method_cache=0/256`と`state_bytes`も表示します。
-RP2350の256件ではキャッシュが5120バイト、VM状態が9272→14392バイトです。
+RP2350の256件ではキャッシュが5120バイト、VM状態が11352バイトです。
 通常のVM状態はPSRAMのVMヒープから確保します。
 
 ### VM管理データの配置比較
@@ -255,11 +254,11 @@ Pico SDKの`PICO_BOARD`で実機ターゲットを選びます。標準は
 
 `mrbgems/picoruby-game/`はRubyから呼び出すC拡張、`src/`と`include/`はハードウェア処理を
 担当します。C拡張もmrubyのgemとしてコンパイルし、公開する名前をpresym生成に含めます。
-CMake側とmruby側で`MRB_NO_BOXING`とconstrained profileを揃えます。
+CMake側とmruby側で`MRB_NO_BOXING`・`MRB_BASELINE_PROFILE=1`・`KHASH_INITIAL_SIZE=16`およびメソッドキャッシュ設定を揃えます。
 Core 0のCスタックは通常SRAM上端の16KiB（`0x2007c000`〜`0x20080000`）、
 Core 1は物理SCRATCH_Xの4KiBを使います。SDKの論理SCRATCH_Y領域をCore 0用に再配置し、
 通常RAMの上限も同じ境界まで縮めて、静的データ・ヒープ・Core 1との重なりを防ぎます。
-PicoRuby 4.0.5のリリース構成ではVMの1関数だけで約3.2KiBを使うため、旧4KiB設定を維持しません。ゲームgemの
+PicoRuby 4.1.0のリリース構成ではVMの1関数だけで約3.2KiBを使うため、旧4KiB設定を維持しません。ゲームgemの
 `allocator.c`は上流のEstallocだけを組み込み、VMヒープを8バイト境界で管理します。
 
 PicoRuby 4.xで旧FatFs gemが削除されたため、SD用Cソースは最後の上流版を
@@ -280,7 +279,7 @@ PicoRuby 4.xで旧FatFs gemが削除されたため、SD用Cソースは最後�
   背景のRuby Stringは登録先モジュールが参照を保持し、`set_background(nil)`で解除する。
 - 再生中のSound：所有するRubyオブジェクトが回収されても、IRQの参照がある間は解放を保留する。
   IRQは確保・解放せず、Core 0のフレーム処理・回収処理が音声データを解放する。
-- 標準ライブラリ：ゲームロジックと3Dテスト用に`mruby-math`を含める。`picoruby-rng`の
+- 標準ライブラリ：ゲームロジックと3Dテスト用に`mruby-math`を含める。`picoruby-random`の
   `rand`を実機とWASMで使い、実機はPico SDKの`pico_rand`を乱数源とする。
 - 3D：最大320×240の16-bit深度バッファを確保し、設定した内部解像度で透視投影と三角形・wireframe edgeの
   ラスタライズを行う。ビューポートへの最近傍出力、裏面カリング、頂点変換・投影と内側ループの

@@ -4,8 +4,9 @@
 
 | 依存 | 固定版 | コミット |
 | --- | --- | --- |
-| [PicoRuby](https://github.com/picoruby/picoruby/releases/tag/4.0.5) | 4.0.5 | `604666ec366bd9c597756e3d671bfa4c378f165d` |
-| [Funicular](https://github.com/picoruby/funicular/tree/fe7f88700a201e80269a3e54221770b9ca0025f4) | 0.5.2（PicoRubyのsubmodule） | `fe7f88700a201e80269a3e54221770b9ca0025f4` |
+| [PicoRuby](https://github.com/picoruby/picoruby/releases/tag/4.1.0) | 4.1.0 | `09dbb9d040f47916896aae265a44b62241381e14` |
+| [Funicular](https://github.com/picoruby/funicular/tree/abd33f988cfde7e280fdf3c90c26e502fcbad567) | 0.6.0（PicoRubyのsubmodule） | `abd33f988cfde7e280fdf3c90c26e502fcbad567` |
+| [Spinel](https://github.com/matz/spinel/tree/4a362facb4e9179083ef441d774736abdb8faf3f) | AOT型解析ツール（PicoRubyのsubmodule、WASMビルド時のみ使用、MIT） | `4a362facb4e9179083ef441d774736abdb8faf3f` |
 | [Pico SDK](https://github.com/raspberrypi/pico-sdk/releases/tag/2.3.1) | 2.3.1 | `079c6f39023649b154152db30f1d781e884879bc` |
 | [PicoDVI](https://github.com/Wren6991/PicoDVI) | RP2350 PIOドライバ（PiZero DVI版のみリンク、BSD 3-Clause） | `dccd738bfa9af75badcb32acde3e41bd6a3fa30a` |
 | [SD用FatFsポート](https://github.com/picoruby/picoruby/tree/2eb44257faa86980ee12f40e77573779310433b9/mrbgems/picoruby-filesystem-fat) | R0.14b、削除前の最終版 | `2eb44257faa86980ee12f40e77573779310433b9` |
@@ -28,7 +29,7 @@ ruby tools/build/workflow.rb doctor
 
 ## 3.4系からの移行
 
-4.0.5のコンパイラ名は`mrbc`、ROM形式は`RITE0400`です。従来のROMは元のRubyから再生成し、
+4.1.0のコンパイラ名は`mrbc`、ROM形式は`RITE0400`です。従来のROMは元のRubyから再生成し、
 新しいUF2とセットでSDカードへコピーしてください。ゲームの`Game` APIは共通のままです。
 
 ```sh

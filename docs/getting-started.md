@@ -23,7 +23,7 @@ PC側ツールの導入、リポジトリの取得、Emscriptenの準備から�
 
 ## 依存関係の準備
 
-PicoRuby 4.0.5、Funicular 0.5.2、Pico SDK 2.3.1とSD用FatFsを、固定したコミットから取得します。
+PicoRuby 4.1.0、Funicular 0.6.0、Spinel、Pico SDK 2.3.1とSD用FatFsを、固定したコミットから取得します。
 `deps/`はGit管理対象外です。
 
 ```sh

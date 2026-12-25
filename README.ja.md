@@ -82,7 +82,7 @@ ruby tools/build/workflow.rb setup
 ruby tools/build/workflow.rb doctor
 ```
 
-`setup`はPicoRuby **4.0.5**、そのsubmoduleのFunicular **0.5.2**、Pico SDK **2.3.1**、
+`setup`はPicoRuby **4.1.0**、そのsubmoduleのFunicular **0.6.0**・Spinel、Pico SDK **2.3.1**、
 固定したFatFs SDポートを`deps/`へ取得します。必要なsubmoduleも初期化するため、
 PicoRubyを別途cloneする必要はありません。
 
