@@ -149,6 +149,7 @@ add_executable(pico_ruby_gaming
   src/game_vm.c
   src/game_clock.c
   src/game_platform.c
+  src/game_3d.c
   src/game_audio_dial.c
   src/fat_support.c
   src/mruby_task_hal.c
@@ -176,6 +177,7 @@ target_compile_options(pico_ruby_gaming PRIVATE
 if(GAME_OPTIMIZE_FOR_SPEED)
   set_source_files_properties(
     src/game_platform.c
+    src/game_3d.c
     PROPERTIES COMPILE_OPTIONS "-O2;-fomit-frame-pointer"
   )
 endif()

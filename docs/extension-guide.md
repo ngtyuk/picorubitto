@@ -49,7 +49,7 @@ CMakeの定義を揃えます。`tools/build/vm_profile.rb`の件数検証・別
 ハードウェア処理は`src/`または`mrbgems/picoruby-game/`に追加します。
 
 1. 必要なら`include/game_platform.h`に内部C境界を追加する。
-2. `src/game_platform.c`でSPI、DMA、PSRAM、SD、PWMなどを処理する。
+2. `src/game_platform.c`でSPI、DMA、PSRAM、SD、PWMなどを処理する。3D描画は`src/game_3d.c`に実装する。
 3. `mrbgems/picoruby-game/src/mruby/game.c`でRubyメソッドを公開する。このソースはgemとして
    コンパイルされ、名前がpresymへ登録されるため、CMakeに重複追加しない。
 4. 引数、サイズ、パスをC側でも検証する。
@@ -63,7 +63,7 @@ WASMのWeb Audioと同じ公開契約を保ちます。両構成のUF2とWASM契
 ### 4. WASMを実装する
 
 `emulator/game_adapter.rb`に同じメソッド名、引数、戻り値を実装します。Canvasやブラウザ
-APIとの接続が必要なら`emulator/emulator.js`に閉じ込めます。ブラウザで再現できない機能は、
+APIとの接続は`emulator/emulator.js`、3D描画は`emulator/renderer3d.js`に実装します。ブラウザで再現できない機能は、
 黙って別動作にせず能力問い合わせで示します。
 
 ### 5. 契約テストを追加する

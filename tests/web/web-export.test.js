@@ -26,7 +26,7 @@ test('web ZIP has a self-contained player, runtime and data-only project metadat
   assert.deepEqual(JSON.parse(files.get('game.json')), game);
   assert.ok(!files.get('index.html').includes(game.title));
   for (const [, file] of files.get('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(files.has(file), file);
-  for (const file of ['emulator/picoruby/picoruby.wasm', 'emulator/game_adapter.rb', 'studio/player.js', 'web/gamepad.js', 'LICENSE']) assert.ok(files.has(file), file);
+  for (const file of ['emulator/picoruby/picoruby.wasm', 'emulator/renderer3d.js', 'emulator/game_adapter.rb', 'studio/player.js', 'web/gamepad.js', 'LICENSE']) assert.ok(files.has(file), file);
   assert.ok(!entries.some(({ name }) => /main\.rb|mrbc|studio-bridge|compiler-worker/.test(name)));
   global.fetch.mock.mockImplementation(async () => new Response('missing', { status: 404 }));
   await assert.rejects(playerEntries('Game', []), /404/);
@@ -53,6 +53,7 @@ function player(page = 'player', storage = new Map()) {
     requestAnimationFrame(fn) { sandbox.poll = fn; }
   };
   vm.runInNewContext(read('web/gamepad.js'), sandbox);
+  vm.runInNewContext(read('emulator/renderer3d.js'), sandbox);
   vm.runInNewContext(read('emulator/emulator.js'), sandbox);
   const emulator = window.GameEmulator;
   function frame() {

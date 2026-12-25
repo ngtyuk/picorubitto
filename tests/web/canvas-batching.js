@@ -4,6 +4,8 @@
   const output = document.getElementById('results');
   const previews = document.getElementById('previews');
   const baselineUrl = new URL('../../build/tests/canvas-baseline.js', location.href);
+  // Text cases need the same built-in glyphs as the current renderer.
+  const textBaselineUrl = new URL('../../build/tests/canvas-text-baseline.js', location.href);
   const currentUrl = new URL('../../emulator/emulator.js', location.href);
   const background = new Uint8Array(320 * 240 * 2);
   for (let i = 0; i < background.length; i += 2) {
@@ -20,7 +22,7 @@
   }
   async function fixture(scriptUrl, width = 160, height = 120, viewport = [0, 0, 320, 240]) {
     const frame = document.createElement('iframe');
-    frame.title = scriptUrl === baselineUrl ? '旧版' : '更新版';
+    frame.title = scriptUrl === currentUrl ? '更新版' : '旧版';
     previews.appendChild(frame);
     const doc = frame.contentDocument;
     doc.open();
@@ -46,6 +48,9 @@
       };
     }
     const readPixels = context.getImageData.bind(context);
+    const renderer = doc.createElement('script');
+    renderer.textContent = await rendererSource();
+    doc.body.appendChild(renderer);
     const script = doc.createElement('script');
     script.src = `${scriptUrl.href}?test=${Date.now()}`;
     await new Promise((resolve, reject) => {
@@ -80,8 +85,8 @@
   function wire(g, color = 0xf800, depth = false) { g.draw3DWireframe(vertices, edges, color, depth); }
   function triangle(g, color = 0x001f) { g.draw3DTriangle(...vertices, color); }
   function start(g) { g.clear(0x2104); g.threeDBeginFrame(); }
-  async function compare(name, render, expectedPuts, options = []) {
-    const old = await fixture(baselineUrl, ...options);
+  async function compare(name, render, expectedPuts, options = [], referenceUrl = baselineUrl) {
+    const old = await fixture(referenceUrl, ...options);
     const current = await fixture(currentUrl, ...options);
     try {
       render(old); render(current);
@@ -107,7 +112,7 @@
       start(g);
       for (let i = 0; i < 8; i++) wire(g, i % 2 ? 0xf800 : 0xffff);
       g.drawText(8, 8, 'HUD', 0xffe0); g.present();
-    }, 1);
+    }, 1, [], textBaselineUrl);
     await compare('fully depth-occluded draw', ({ g }) => {
       start(g); triangle(g); triangle(g, 0x07e0); g.present();
     }, 1);
@@ -148,7 +153,7 @@
     }, 3);
     await compare('2D-only frames', ({ g }) => {
       g.clear(0xf800); g.fillRect(2, 3, 20, 20, 0x07e0); g.drawText(8, 8, '2D', 0xffff); g.present();
-    }, 0);
+    }, 0, [], textBaselineUrl);
     const boundaries = [
       ['rectangle', f => f.g.fillRect(0, 0, 8, 8, 0x07e0)],
       ['alpha rectangle', f => f.g.fillRect(0, 0, 8, 8, 0x07e0, 127)],
@@ -164,7 +169,7 @@
     ];
     for (const [name, draw2D] of boundaries) {
       // Compare against independently rendered 2D pixels in a region untouched by 3D.
-      const reference = await fixture(baselineUrl);
+      const reference = await fixture(name === 'text' ? textBaselineUrl : baselineUrl);
       const current = await fixture(currentUrl);
       try {
         reference.g.clear(0x2104); draw2D(reference); reference.g.present();

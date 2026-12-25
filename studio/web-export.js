@@ -2,7 +2,7 @@
 const files = [
   'studio/player.html', 'studio/player.rb', 'studio/player.js', 'studio/player.css', 'studio/i18n.js',
   'web/boot.js', 'web/components.rb', 'web/gamepad.js', 'web/start.rb', 'web/picorubitto-favicon-shell.svg',
-  'emulator/emulator.js', 'emulator/game_adapter.rb', 'emulator/system-screen.js',
+  'emulator/renderer3d.js', 'emulator/emulator.js', 'emulator/game_adapter.rb', 'emulator/system-screen.js',
   'emulator/emulator.css', 'emulator/theme.css', 'emulator/picoruby/version.json',
   'emulator/picoruby/picoruby.js', 'emulator/picoruby/picoruby.wasm',
   'LICENSE', 'THIRD-PARTY-LICENSES.txt', 'tools/fonts/MARUMINYAM-LICENSE.txt'

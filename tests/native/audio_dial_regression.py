@@ -67,7 +67,9 @@ int main(void) {
 #endif
   uint8_t middle=game_audio_master_volume();
   input=4095;now+=19999;game_audio_dial_poll();assert(adc_calls==5);
-  now+=1;game_audio_dial_poll();assert(adc_calls==9);
+  channel=0; // Simulate the battery monitor selecting another ADC input.
+  now+=1;game_audio_dial_poll();
+  assert(channel==2 && adc_calls==10); // Discard one conversion before averaging four.
   assert(game_audio_dial_value()==4095 && game_audio_master_volume()>middle);
   assert(game_audio_master_volume()<255); // Smoothing, rather than a hard step.
   for(unsigned i=0;i<32;i++){ now+=20000;game_audio_dial_poll(); }

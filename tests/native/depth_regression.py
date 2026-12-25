@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Exercise production depth-buffer routing and compare SRAM/PSRAM rendering."""
 from pathlib import Path
+from renderer_source import RENDERER, renderer_parts
 import os
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/game_platform.c').read_text()
-prefix = source[source.index('struct game_3d_camera {'):source.index('struct game_font {')]
-renderer = source[source.index('\nbool\ngame_3d_supported('):source.index('\nbool\ngame_display_fill_rect(')]
+source = RENDERER.read_text()
+prefix, renderer = renderer_parts(source)
 header = r'''
 #include <assert.h>
 #include <stdbool.h>
