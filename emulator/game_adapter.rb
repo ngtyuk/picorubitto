@@ -738,13 +738,31 @@ module Game
   def self.init
     JS.global[:GameEmulator][:ready].await
     JS.global[:GameEmulator].resetTiming
+    @frame_started_at = Game::Time.millis
+    @frame_deadline = nil
+    @frame_fps = nil
     true
   end
 
   def self.tick(fps)
     raise ArgumentError, 'fps must be positive' if fps <= 0
-    sleep_ms((1000 / fps).to_i)
+    period = 1000.0 / fps
+    now = Game::Time.millis
+    if @frame_deadline.nil? || @frame_fps != fps
+      @frame_deadline = (@frame_started_at || now) + period
+      @frame_fps = fps
+    end
+    # PicoRuby 4.1 synchronizes the VM clock before sleep_ms. Wait only
+    # until the frame deadline, not for a full period after rendering.
+    # Rebase after a long pause, as on the hardware backend.
+    @frame_deadline = now if now - @frame_deadline > period * 4
+    remaining = (@frame_deadline - now).to_i
+    # Always yield, even if the frame overran, to let the browser repaint.
+    sleep_ms(remaining > 0 ? remaining : 1)
     JS.global[:GameEmulator].beginInputFrame
+    @frame_started_at = Game::Time.millis
+    @frame_deadline += period
+    nil
   end
 end
 

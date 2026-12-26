@@ -42,6 +42,10 @@ node tests/web/console-output.mjs
 
 ホストVMも`tools/runtime_profile.rb`の共通Ruby拡張と共通gemからビルドし、上記の言語契約を実行します。
 `console-output.mjs`は下記HTTPサーバーから最新WASMを読み、stdoutの実際の書込バイト列を確認します。
+`node tests/web/frame-pacing.mjs`も同じWASMと`game_adapter.rb`を読み込み、
+仮想リフレッシュクロックで描画時間が変動する場合の60/30fps、FPS変更、
+バックグラウンドからの復帰、120Hz表示を検証します。
+Canvasや実際の描画速度の計測ではなく、PicoRuby 4.1のsleep時刻同期とフレーム待機の回帰検査です。
 実機のCOMMON APIでも同じログをUSBへ出し、BEGIN〜ENDを基準ファイルと比較できます。
 ホスト側の表示・入力・保存装置は模擬実装で、WASMや実機の保存確認は別途必要です。
 `local-games/machibiyori/`がある場合は、ゲームの既存`tests/spec.rb`を同ホストVMで実行し、
